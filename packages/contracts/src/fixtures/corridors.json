@@ -1,0 +1,66 @@
+{
+  "corridors": [
+    {
+      "id": "corr-jnp-bkc",
+      "code": "JNP-BKC",
+      "name": "Janipur – Bikram Chowk",
+      "originName": "Janipur",
+      "destinationName": "Bikram Chowk",
+      "isActive": true,
+      "schemaVersion": "1.0"
+    },
+    {
+      "id": "corr-tlt-jwl",
+      "code": "TLT-JWL",
+      "name": "Talab Tillo – Jewel",
+      "originName": "Talab Tillo",
+      "destinationName": "Jewel Chowk",
+      "isActive": true,
+      "schemaVersion": "1.0"
+    },
+    {
+      "id": "corr-gdn-rws",
+      "code": "GDN-RWS",
+      "name": "Gandhi Nagar – Railway Station",
+      "originName": "Gandhi Nagar",
+      "destinationName": "Jammu Tawi Railway Station",
+      "isActive": true,
+      "schemaVersion": "1.0"
+    }
+  ],
+  "stops": [
+    { "id": "stop-jnp-01", "corridorId": "corr-jnp-bkc", "code": "JNP", "name": "Janipur Colony", "sequenceOrder": 0, "latitude": 32.7536, "longitude": 74.8471, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-jnp-02", "corridorId": "corr-jnp-bkc", "code": "RPN", "name": "Roop Nagar", "sequenceOrder": 1, "latitude": 32.7501, "longitude": 74.8422, "isMajorHub": false, "schemaVersion": "1.0" },
+    { "id": "stop-jnp-03", "corridorId": "corr-jnp-bkc", "code": "HCT", "name": "High Court Janipur", "sequenceOrder": 2, "latitude": 32.7445, "longitude": 74.8505, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-jnp-04", "corridorId": "corr-jnp-bkc", "code": "AMB", "name": "Ambphalla Chowk", "sequenceOrder": 3, "latitude": 32.7378, "longitude": 74.8612, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-jnp-05", "corridorId": "corr-jnp-bkc", "code": "JWL1", "name": "Jewel Chowk", "sequenceOrder": 4, "latitude": 32.7289, "longitude": 74.8576, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-jnp-06", "corridorId": "corr-jnp-bkc", "code": "BKC", "name": "Bikram Chowk", "sequenceOrder": 5, "latitude": 32.7192, "longitude": 74.8618, "isMajorHub": true, "schemaVersion": "1.0" },
+
+    { "id": "stop-tlt-01", "corridorId": "corr-tlt-jwl", "code": "TLT", "name": "Talab Tillo", "sequenceOrder": 0, "latitude": 32.7294, "longitude": 74.8245, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-tlt-02", "corridorId": "corr-tlt-jwl", "code": "BHR", "name": "Bohri", "sequenceOrder": 1, "latitude": 32.7318, "longitude": 74.8312, "isMajorHub": false, "schemaVersion": "1.0" },
+    { "id": "stop-tlt-03", "corridorId": "corr-tlt-jwl", "code": "UDH", "name": "Udheywala", "sequenceOrder": 2, "latitude": 32.7341, "longitude": 74.8390, "isMajorHub": false, "schemaVersion": "1.0" },
+    { "id": "stop-tlt-04", "corridorId": "corr-tlt-jwl", "code": "CNL", "name": "Canal Road", "sequenceOrder": 3, "latitude": 32.7324, "longitude": 74.8482, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-tlt-05", "corridorId": "corr-tlt-jwl", "code": "SCI", "name": "GGM Science College", "sequenceOrder": 4, "latitude": 32.7302, "longitude": 74.8538, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-tlt-06", "corridorId": "corr-tlt-jwl", "code": "JWL2", "name": "Jewel Chowk", "sequenceOrder": 5, "latitude": 32.7289, "longitude": 74.8576, "isMajorHub": true, "schemaVersion": "1.0" },
+
+    { "id": "stop-gdn-01", "corridorId": "corr-gdn-rws", "code": "GDN", "name": "Gandhi Nagar Gol Market", "sequenceOrder": 0, "latitude": 32.7058, "longitude": 74.8614, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-gdn-02", "corridorId": "corr-gdn-rws", "code": "LMR", "name": "Last Morh", "sequenceOrder": 1, "latitude": 32.7024, "longitude": 74.8648, "isMajorHub": false, "schemaVersion": "1.0" },
+    { "id": "stop-gdn-03", "corridorId": "corr-gdn-rws", "code": "GBP", "name": "Green Belt Park", "sequenceOrder": 2, "latitude": 32.6991, "longitude": 74.8685, "isMajorHub": false, "schemaVersion": "1.0" },
+    { "id": "stop-gdn-04", "corridorId": "corr-gdn-rws", "code": "STW", "name": "Satwari Chowk", "sequenceOrder": 3, "latitude": 32.6945, "longitude": 74.8640, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-gdn-05", "corridorId": "corr-gdn-rws", "code": "BHP", "name": "Bahu Plaza", "sequenceOrder": 4, "latitude": 32.7042, "longitude": 74.8758, "isMajorHub": true, "schemaVersion": "1.0" },
+    { "id": "stop-gdn-06", "corridorId": "corr-gdn-rws", "code": "RWS", "name": "Jammu Tawi Railway Station", "sequenceOrder": 5, "latitude": 32.7075, "longitude": 74.8819, "isMajorHub": true, "schemaVersion": "1.0" }
+  ],
+  "slabs": [
+    { "id": "slab-jnp-1", "corridorId": "corr-jnp-bkc", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 0, "maxStops": 2, "farePaise": 1000, "schemaVersion": "1.0" },
+    { "id": "slab-jnp-2", "corridorId": "corr-jnp-bkc", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 3, "maxStops": 4, "farePaise": 1500, "schemaVersion": "1.0" },
+    { "id": "slab-jnp-3", "corridorId": "corr-jnp-bkc", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 5, "maxStops": 10, "farePaise": 2000, "schemaVersion": "1.0" },
+
+    { "id": "slab-tlt-1", "corridorId": "corr-tlt-jwl", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 0, "maxStops": 2, "farePaise": 1000, "schemaVersion": "1.0" },
+    { "id": "slab-tlt-2", "corridorId": "corr-tlt-jwl", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 3, "maxStops": 4, "farePaise": 1500, "schemaVersion": "1.0" },
+    { "id": "slab-tlt-3", "corridorId": "corr-tlt-jwl", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 5, "maxStops": 10, "farePaise": 2000, "schemaVersion": "1.0" },
+
+    { "id": "slab-gdn-1", "corridorId": "corr-gdn-rws", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 0, "maxStops": 2, "farePaise": 1000, "schemaVersion": "1.0" },
+    { "id": "slab-gdn-2", "corridorId": "corr-gdn-rws", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 3, "maxStops": 4, "farePaise": 1500, "schemaVersion": "1.0" },
+    { "id": "slab-gdn-3", "corridorId": "corr-gdn-rws", "ruleVersionId": "v1-2026-12", "effectiveFrom": "2026-12-01T00:00:00.000Z", "effectiveTo": null, "minStops": 5, "maxStops": 10, "farePaise": 2500, "schemaVersion": "1.0" }
+  ]
+}
