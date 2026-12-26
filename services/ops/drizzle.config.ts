@@ -1,0 +1,13 @@
+import { defineConfig } from "drizzle-kit";
+
+export default defineConfig({
+  schema: "./src/db/schema.ts",
+  out: "./drizzle",
+  dialect: "postgresql",
+  schemaFilter: ["ops"],
+  dbCredentials: {
+    url:
+      process.env.DATABASE_URL ??
+      "postgresql://jammu:jammu_dev@localhost:5432/jammu_transit",
+  },
+});

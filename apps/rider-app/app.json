@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Jammu Matador Rider",
+    "slug": "jammu-matador-rider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android"],
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Jammu Matador Rider to scan conductor QR codes for tap-in and tap-out."
+        }
+      ],
+      "expo-sqlite"
+    ],
+    "android": {
+      "package": "in.jammu.matador.rider",
+      "permissions": ["CAMERA"]
+    },
+    "ios": {
+      "bundleIdentifier": "in.jammu.matador.rider"
+    }
+  }
+}

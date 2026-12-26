@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Jammu Matador Crew",
+    "slug": "jammu-crew-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["android", "ios"],
+    "android": {
+      "package": "in.jammutransit.crew",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "in.jammutransit.crew",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Used to snap Matador stop positions and broadcast live corridor ETA."
+      }
+    }
+  }
+}
