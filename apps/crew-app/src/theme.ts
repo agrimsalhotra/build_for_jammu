@@ -4,12 +4,12 @@
  */
 export const THEME = {
   colors: {
-    background: "#FFFBEB", // warm high-contrast off-white
+    background: "#F1F5F9", // crisp daylight slate-tint
     surface: "#FFFFFF",
     surfaceAlt: "#FEF3C7",
     ink: "#0F172A", // deep slate for maximum sunlight legibility
-    inkMuted: "#334155",
-    border: "#0F172A",
+    inkMuted: "#475569",
+    border: "#CBD5E1",
     primary: "#B45309", // deep amber
     primaryText: "#FFFFFF",
     success: "#047857", // deep emerald
@@ -23,6 +23,6 @@ export const THEME = {
   },
   tapTargetMinHeight: 56,
   largeTapTargetHeight: 64,
-  borderWidth: 2,
-  radius: 14,
+  borderWidth: 1,
+  radius: 16,
 } as const;

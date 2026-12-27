@@ -7,7 +7,7 @@ import {
   useSyncStatus,
 } from "@jammu/offline-sync";
 import React, { useEffect, useMemo, useState } from "react";
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CashAndHeadcountLogger } from "./components/CashAndHeadcountLogger.js";
 import { CrowdLevelToggle } from "./components/CrowdLevelToggle.js";
 import { OfflineQueueBanner } from "./components/OfflineQueueBanner.js";
@@ -82,6 +82,7 @@ export function CrewApp({
   const [crowdLevel, setCrowdLevel] = useState<CrowdLevel>("SEATS_AVAILABLE");
   const [onboardCount, setOnboardCount] = useState(0);
   const [cashTodayPaise, setCashTodayPaise] = useState(0);
+  const [cockpitMode, setCockpitMode] = useState<"ALL" | "QR" | "CASH" | "SHIFT">("ALL");
 
   const syncEndpointUrl = `${apiBaseUrl}/api/ticketing/sync/batch`;
   const telemetryEndpointUrl = `${apiBaseUrl}/api/telemetry/ping`;
@@ -193,9 +194,60 @@ export function CrewApp({
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.topBar}>
-          <Text style={styles.brandTitle}>JAMMU MATADOR CREW</Text>
-          <Text style={styles.brandSub}>Sunlight High-Contrast Edition</Text>
+          <View style={styles.brandRow}>
+            <View style={styles.logoBadge}>
+              <Text style={styles.logoBadgeText}>JM</Text>
+            </View>
+            <View>
+              <Text style={styles.brandTitle}>Jammu Matador Crew</Text>
+              <Text style={styles.brandSub}>
+                {activeShift
+                  ? `${activeShift.shift.vehicleId} · Shift Active`
+                  : "Conductor & Driver Cockpit"}
+              </Text>
+            </View>
+          </View>
+          {activeShift ? (
+            <View style={styles.kpiRow} testID="crew-header-kpis">
+              <View style={styles.kpiPill}>
+                <Text style={styles.kpiLabel}>ONBOARD</Text>
+                <Text style={styles.kpiValue}>{onboardCount}</Text>
+              </View>
+              <View style={[styles.kpiPill, styles.kpiPillCash]}>
+                <Text style={styles.kpiLabel}>CASH</Text>
+                <Text style={styles.kpiValue}>₹{Math.round(cashTodayPaise / 100)}</Text>
+              </View>
+            </View>
+          ) : null}
         </View>
+
+        {activeShift ? (
+          <View style={styles.modeBar} testID="crew-mode-bar">
+            {(
+              [
+                { id: "ALL", label: "Cockpit" },
+                { id: "QR", label: "QR Pass" },
+                { id: "CASH", label: "Cash" },
+                { id: "SHIFT", label: "Shift" },
+              ] as const
+            ).map((mode) => {
+              const active = cockpitMode === mode.id;
+              return (
+                <Pressable
+                  key={mode.id}
+                  testID={`crew-mode-${mode.id.toLowerCase()}`}
+                  accessibilityRole="button"
+                  onPress={() => setCockpitMode(mode.id)}
+                  style={[styles.modePill, active && styles.modePillActive]}
+                >
+                  <Text style={[styles.modePillText, active && styles.modePillTextActive]}>
+                    {mode.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
         <OfflineQueueBanner
           isOnline={syncStatus.isOnline}
@@ -206,39 +258,43 @@ export function CrewApp({
           onToggleAirplaneMode={() => syncClient.setOnline(!syncStatus.isOnline)}
         />
 
-        <ShiftControl
-          corridors={corridors}
-          activeShift={activeShift}
-          apiBaseUrl={apiBaseUrl}
-          authToken={authToken}
-          driverId={driverId}
-          conductorId={conductorId}
-          onShiftStarted={handleShiftStarted}
-          onShiftEnded={handleShiftEnded}
-          fetchImpl={fetchImpl}
-        />
+        {!activeShift || cockpitMode === "ALL" || cockpitMode === "SHIFT" ? (
+          <ShiftControl
+            corridors={corridors}
+            activeShift={activeShift}
+            apiBaseUrl={apiBaseUrl}
+            authToken={authToken}
+            driverId={driverId}
+            conductorId={conductorId}
+            onShiftStarted={handleShiftStarted}
+            onShiftEnded={handleShiftEnded}
+            fetchImpl={fetchImpl}
+          />
+        ) : null}
 
-        {activeShift ? (
-          <>
-            <RotatingQrDisplay
-              shiftCert={activeShift.shiftCert}
-              crewPrivateKey={activeShift.crewPrivateKey}
-              stops={corridorStops}
-              selectedStopId={selectedStopId}
-              onSelectStop={setSelectedStopId}
-              nowSecondsProvider={nowSecondsProvider}
-              onPayloadGenerated={onQrPayloadGenerated}
-            />
+        {activeShift && (cockpitMode === "ALL" || cockpitMode === "QR") ? (
+          <RotatingQrDisplay
+            shiftCert={activeShift.shiftCert}
+            crewPrivateKey={activeShift.crewPrivateKey}
+            stops={corridorStops}
+            selectedStopId={selectedStopId}
+            onSelectStop={setSelectedStopId}
+            nowSecondsProvider={nowSecondsProvider}
+            onPayloadGenerated={onQrPayloadGenerated}
+          />
+        ) : null}
 
-            <CrowdLevelToggle value={crowdLevel} onChange={setCrowdLevel} />
+        {activeShift && (cockpitMode === "ALL" || cockpitMode === "QR" || cockpitMode === "CASH") ? (
+          <CrowdLevelToggle value={crowdLevel} onChange={setCrowdLevel} />
+        ) : null}
 
-            <CashAndHeadcountLogger
-              onLogCashFare={handleLogCashFare}
-              onAdjustHeadcount={handleAdjustHeadcount}
-              currentOnboardCount={onboardCount}
-              cashCollectedTodayPaise={cashTodayPaise}
-            />
-          </>
+        {activeShift && (cockpitMode === "ALL" || cockpitMode === "CASH") ? (
+          <CashAndHeadcountLogger
+            onLogCashFare={handleLogCashFare}
+            onAdjustHeadcount={handleAdjustHeadcount}
+            currentOnboardCount={onboardCount}
+            cashCollectedTodayPaise={cashTodayPaise}
+          />
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -258,17 +314,94 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   topBar: {
-    gap: 2,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: THEME.colors.surface,
+    padding: 12,
+    borderRadius: THEME.radius,
+    borderWidth: THEME.borderWidth,
+    borderColor: THEME.colors.border,
+    gap: 10,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  logoBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: THEME.colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoBadgeText: {
+    color: THEME.colors.primaryText,
+    fontSize: 13,
+    fontWeight: "900",
   },
   brandTitle: {
-    fontSize: 22,
+    fontSize: 17,
     fontWeight: "900",
     color: THEME.colors.ink,
-    letterSpacing: 0.5,
   },
   brandSub: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
     color: THEME.colors.inkMuted,
+  },
+  kpiRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  kpiPill: {
+    backgroundColor: THEME.colors.surfaceAlt,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  kpiPillCash: {
+    backgroundColor: THEME.colors.successBg,
+  },
+  kpiLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: THEME.colors.inkMuted,
+  },
+  kpiValue: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: THEME.colors.ink,
+  },
+  modeBar: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  modePill: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: THEME.colors.surface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+  },
+  modePillActive: {
+    backgroundColor: THEME.colors.ink,
+    borderColor: THEME.colors.ink,
+  },
+  modePillText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: THEME.colors.ink,
+  },
+  modePillTextActive: {
+    color: "#FFFFFF",
   },
 });
