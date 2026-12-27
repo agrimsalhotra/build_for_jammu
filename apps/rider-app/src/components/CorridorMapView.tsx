@@ -218,7 +218,7 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
   isOnline,
 }) => {
   const [tapTarget, setTapTarget] = useState<"ORIGIN" | "DEST">("ORIGIN");
-  const [mapEngine, setMapEngine] = useState<"GOOGLE" | "OSM">("GOOGLE");
+  const [mapEngine, setMapEngine] = useState<"OSM" | "GOOGLE">("OSM");
 
   const routeCoordinates = useMemo(
     () => stops.map((s) => ({ latitude: s.latitude, longitude: s.longitude })),

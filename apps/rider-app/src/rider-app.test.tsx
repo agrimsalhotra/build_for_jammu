@@ -461,7 +461,7 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
     expect(screen.getByTestId("fare-estimate-box")).toBeTruthy();
   });
 
-  it("renders Google Maps (with Polyline & Matador Markers) when online and toggles to OSM", () => {
+  it("renders Leaflet + OpenStreetMap by default when online and toggles to Google Maps", () => {
     const corrStops = SEED_STOPS.filter((s) => s.corridorId === "corr-jnp-bkc").sort(
       (a, b) => a.sequenceOrder - b.sequenceOrder,
     );
@@ -499,15 +499,15 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
       />,
     );
 
+    const webview = screen.getByTestId("corridor-osm-webview");
+    expect(webview.getAttribute("data-has-leaflet")).toBe("true");
+    expect(webview.getAttribute("data-has-osm")).toBe("true");
+
+    fireEvent.click(screen.getByTestId("map-engine-toggle"));
     const gmap = screen.getByTestId("corridor-google-map");
     expect(gmap.getAttribute("data-provider")).toBe("google");
     expect(screen.getAllByTestId("google-map-polyline").length).toBe(2);
     expect(screen.getByTestId(`google-stop-${firstStop.id}`)).toBeTruthy();
     expect(screen.getByTestId("google-vehicle-veh-gmap-1").textContent).toContain("8888");
-
-    fireEvent.click(screen.getByTestId("map-engine-toggle"));
-    const webview = screen.getByTestId("corridor-osm-webview");
-    expect(webview.getAttribute("data-has-leaflet")).toBe("true");
-    expect(webview.getAttribute("data-has-osm")).toBe("true");
   });
 });
