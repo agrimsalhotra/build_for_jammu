@@ -261,42 +261,50 @@ export const App: React.FC<RiderAppProps> = ({
           ) : null}
         </View>
 
-        <View style={styles.topTabBar} testID="top-nav-bar">
-          {(
-            [
-              { id: "SCAN", label: activeTrip ? "Tap Out QR" : "Scan QR" },
-              { id: "EXPLORE", label: "Map & Fares" },
-              {
-                id: "TRIPS",
-                label: fallbackCount > 0 ? `Trips (${fallbackCount}!)` : `Trips (${trips.length})`,
-              },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            const isScan = tab.id === "SCAN";
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                testID={`top-tab-${tab.id.toLowerCase()}`}
-                onPress={() => setActiveTab(tab.id)}
-                style={[
-                  styles.tabBtn,
-                  isScan && styles.tabBtnScan,
-                  active && (isScan ? styles.tabBtnScanActive : styles.tabBtnActive),
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tabText,
-                    isScan && styles.tabTextScan,
-                    active && (isScan ? styles.tabTextScanActive : styles.tabTextActive),
-                  ]}
+        <View style={styles.topScanWrap} testID="top-nav-bar">
+          <TouchableOpacity
+            testID="top-tab-scan"
+            onPress={() => setActiveTab("SCAN")}
+            style={[
+              styles.topScanHeroBtn,
+              activeTab === "SCAN" && styles.topScanHeroBtnActive,
+            ]}
+          >
+            <Text style={styles.topScanHeroText}>
+              {activeTrip ? "📷  Scan QR to Tap Out" : "📷  Scan Matador QR"}
+            </Text>
+            <Text style={styles.topScanHeroSub}>
+              {activeTrip
+                ? `Onboard ${activeTrip.registrationNumber} · Auto-calculate exit fare`
+                : "Auto-detect route & select riders"}
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.secondaryTabRow}>
+            {(
+              [
+                { id: "EXPLORE", label: "Map & Fares" },
+                {
+                  id: "TRIPS",
+                  label: fallbackCount > 0 ? `Trips (${fallbackCount}!)` : `Trips (${trips.length})`,
+                },
+              ] as const
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  testID={`top-tab-${tab.id.toLowerCase()}`}
+                  onPress={() => setActiveTab(tab.id)}
+                  style={[styles.tabBtn, active && styles.tabBtnActive]}
                 >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         <WalletAndGroupBar
@@ -395,13 +403,40 @@ const styles = StyleSheet.create({
   logoText: { color: RIDER_THEME.colors.white, fontSize: 11, fontWeight: "800" },
   headerTitle: { fontSize: 15, fontWeight: "800", color: RIDER_THEME.colors.text },
   headerSub: { fontSize: 10, color: RIDER_THEME.colors.textMuted },
-  topTabBar: {
-    flexDirection: "row",
+  topScanWrap: {
     backgroundColor: RIDER_THEME.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: RIDER_THEME.colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: RIDER_THEME.spacing.md,
+    paddingTop: 10,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  topScanHeroBtn: {
+    minHeight: 60,
+    borderRadius: RIDER_THEME.radius.md,
+    backgroundColor: RIDER_THEME.colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  topScanHeroBtnActive: {
+    backgroundColor: RIDER_THEME.colors.primaryDark,
+  },
+  topScanHeroText: {
+    color: RIDER_THEME.colors.white,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  topScanHeroSub: {
+    color: "rgba(255,255,255,0.88)",
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  secondaryTabRow: {
+    flexDirection: "row",
     gap: 8,
   },
   tabBtn: {
@@ -411,18 +446,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: RIDER_THEME.colors.surfaceMuted,
   },
-  tabBtnScan: {
-    backgroundColor: RIDER_THEME.colors.primarySoft,
-    borderWidth: 1,
-    borderColor: RIDER_THEME.colors.primary,
-  },
-  tabBtnScanActive: {
-    backgroundColor: RIDER_THEME.colors.primary,
-  },
   tabBtnActive: { backgroundColor: RIDER_THEME.colors.primarySoft },
   tabText: { fontSize: 13, fontWeight: "700", color: RIDER_THEME.colors.textMuted },
-  tabTextScan: { color: RIDER_THEME.colors.primaryDark },
-  tabTextScanActive: { color: RIDER_THEME.colors.white },
   tabTextActive: { color: RIDER_THEME.colors.primaryDark },
   headerOnboardPill: {
     backgroundColor: RIDER_THEME.colors.primarySoft,
