@@ -255,30 +255,40 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
     expect(screen.getByTestId("fare-estimate-box").textContent).toContain("₹40");
   });
 
-  it("blocks insufficient balance in QrScannerFlow and confirms valid QR scan", async () => {
+  it("auto-detects route from QR, lets rider add rider count on next screen, and blocks insufficient balance", async () => {
     const { masterPublicKeyHex, rawQrData } = createSignedTestQr();
     const onConfirmTapIn = vi.fn(async () => {});
+    const onRouteDetected = vi.fn();
 
     const { rerender } = render(
       <QrScannerFlow
         riderId="rider-1"
         deviceId="dev-1"
         masterPublicKeyHex={masterPublicKeyHex}
+        corridors={SEED_CORRIDORS}
         stops={SEED_STOPS}
         fareSnapshots={SEED_FARE_SNAPSHOTS}
         availablePaise={1000} // ₹10 < ₹20 max slab
         groupSize={1}
+        onRouteDetected={onRouteDetected}
         activeTrip={null}
         onConfirmTapIn={onConfirmTapIn}
         onConfirmTapOut={async () => {}}
       />,
     );
 
-    fireEvent.click(screen.getByText(/Scan Matador QR to Board/i));
+    fireEvent.click(screen.getByTestId("scan-qr-action-btn"));
     simulateBarcodeScan(rawQrData);
 
     await waitFor(() => {
-      expect(screen.getByTestId("qr-error-banner").textContent).toContain("Insufficient balance");
+      expect(screen.getByTestId("boarding-rider-count-screen")).toBeTruthy();
+    });
+    expect(onRouteDetected).toHaveBeenCalledWith("corr-jnp-bkc");
+    expect(screen.getByTestId("detected-route-badge").textContent).toContain("Janipur");
+
+    fireEvent.click(screen.getByTestId("confirm-boarding-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("qr-error-box").textContent).toContain("Insufficient");
     });
     expect(onConfirmTapIn).not.toHaveBeenCalled();
 
@@ -287,20 +297,89 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
         riderId="rider-1"
         deviceId="dev-1"
         masterPublicKeyHex={masterPublicKeyHex}
+        corridors={SEED_CORRIDORS}
         stops={SEED_STOPS}
         fareSnapshots={SEED_FARE_SNAPSHOTS}
         availablePaise={5000}
         groupSize={1}
+        onRouteDetected={onRouteDetected}
         activeTrip={null}
         onConfirmTapIn={onConfirmTapIn}
         onConfirmTapOut={async () => {}}
       />,
     );
 
-    simulateBarcodeScan(rawQrData);
+    // Add 2 riders on the next screen and confirm boarding
+    fireEvent.click(screen.getByTestId("rider-count-plus"));
+    expect(screen.getByTestId("boarding-rider-count-value").textContent).toBe("2");
+    fireEvent.click(screen.getByTestId("confirm-boarding-btn"));
+
     await waitFor(() => {
       expect(onConfirmTapIn).toHaveBeenCalledTimes(1);
     });
+    expect(onConfirmTapIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        corridorId: "corr-jnp-bkc",
+        passengerCount: 2,
+      }),
+    );
+  });
+
+  it("calculates exit fare automatically by checking exit scan location and time", async () => {
+    const { masterPublicKeyHex, rawQrData } = createSignedTestQr();
+    const corrStops = SEED_STOPS.filter((s) => s.corridorId === "corr-jnp-bkc").sort(
+      (a, b) => a.sequenceOrder - b.sequenceOrder,
+    );
+    const originStop = corrStops[0]!;
+    const exitStop = corrStops[2]!;
+    const onConfirmTapOut = vi.fn(async () => {});
+
+    render(
+      <QrScannerFlow
+        riderId="rider-1"
+        deviceId="dev-1"
+        masterPublicKeyHex={masterPublicKeyHex}
+        corridors={SEED_CORRIDORS}
+        stops={SEED_STOPS}
+        fareSnapshots={SEED_FARE_SNAPSHOTS}
+        availablePaise={5000}
+        groupSize={1}
+        getCurrentPosition={async () => ({
+          latitude: exitStop.latitude,
+          longitude: exitStop.longitude,
+        })}
+        activeTrip={{
+          tripId: "trip-exit-1",
+          vehicleId: "JK02-AB-1234",
+          registrationNumber: "JK02-AB-1234",
+          shiftId: "shift-1",
+          corridorId: "corr-jnp-bkc",
+          originStopId: originStop.id,
+          originStopName: originStop.name,
+          totalBoardedCount: 1,
+          remainingCount: 1,
+          heldPaise: 2500,
+          ruleVersionId: "v1-2026-12",
+          boardedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+        }}
+        onConfirmTapIn={async () => {}}
+        onConfirmTapOut={onConfirmTapOut}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("scan-qr-action-btn"));
+    simulateBarcodeScan(rawQrData);
+
+    await waitFor(() => {
+      expect(onConfirmTapOut).toHaveBeenCalledTimes(1);
+    });
+    expect(onConfirmTapOut).toHaveBeenCalledWith(
+      expect.objectContaining({
+        destinationStopId: exitStop.id,
+        exitingCount: 1,
+      }),
+    );
+    expect(screen.getByTestId("exit-fare-summary-card").textContent).toContain("GPS Location Checked");
   });
 
   it("renders fallback trip explanation and triggers one-tap Dispute Fare", async () => {

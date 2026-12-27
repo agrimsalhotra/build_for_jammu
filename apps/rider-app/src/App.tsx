@@ -235,12 +235,68 @@ export const App: React.FC<RiderAppProps> = ({
     );
   };
 
+  const fallbackCount = trips.filter((t) => t.status === "TIMEOUT_FALLBACK").length;
+
   return (
     <SyncProvider adapter={adapter} syncEndpointUrl={syncEndpointUrl}>
       <SafeAreaView style={styles.root}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Jammu Matador Rider</Text>
-          <Text style={styles.headerSub}>Smart Corridor Transit</Text>
+          <View style={styles.brandRow}>
+            <View style={styles.logoBadge} testID="app-logo-badge">
+              <Text style={styles.logoText}>JM</Text>
+            </View>
+            <View>
+              <Text style={styles.headerTitle}>Jammu Matador</Text>
+              <Text style={styles.headerSub}>Smart Corridor Transit</Text>
+            </View>
+          </View>
+          {activeTrip ? (
+            <TouchableOpacity
+              testID="header-active-trip-pill"
+              onPress={() => setActiveTab("SCAN")}
+              style={styles.headerOnboardPill}
+            >
+              <Text style={styles.headerOnboardText}>Onboard · Tap Out →</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View style={styles.topTabBar} testID="top-nav-bar">
+          {(
+            [
+              { id: "SCAN", label: activeTrip ? "Tap Out QR" : "Scan QR" },
+              { id: "EXPLORE", label: "Map & Fares" },
+              {
+                id: "TRIPS",
+                label: fallbackCount > 0 ? `Trips (${fallbackCount}!)` : `Trips (${trips.length})`,
+              },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            const isScan = tab.id === "SCAN";
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                testID={`top-tab-${tab.id.toLowerCase()}`}
+                onPress={() => setActiveTab(tab.id)}
+                style={[
+                  styles.tabBtn,
+                  isScan && styles.tabBtnScan,
+                  active && (isScan ? styles.tabBtnScanActive : styles.tabBtnActive),
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    isScan && styles.tabTextScan,
+                    active && (isScan ? styles.tabTextScanActive : styles.tabTextActive),
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <WalletAndGroupBar
@@ -251,6 +307,24 @@ export const App: React.FC<RiderAppProps> = ({
           onTopUp={handleTopUp}
           isTopUpLoading={isTopUpLoading}
         />
+
+        {activeTrip && activeTab !== "SCAN" ? (
+          <TouchableOpacity
+            testID="global-active-trip-banner"
+            onPress={() => setActiveTab("SCAN")}
+            style={styles.activeBanner}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.activeBannerTitle}>
+                Onboard {activeTrip.registrationNumber} · {activeTrip.remainingCount} rider(s)
+              </Text>
+              <Text style={styles.activeBannerSub}>
+                Boarded at {activeTrip.originStopName} · Hold {activeTrip.heldPaise / 100} INR
+              </Text>
+            </View>
+            <Text style={styles.activeBannerAction}>Tap Out →</Text>
+          </TouchableOpacity>
+        ) : null}
 
         <View style={styles.body}>
           {activeTab === "EXPLORE" ? (
@@ -265,6 +339,7 @@ export const App: React.FC<RiderAppProps> = ({
               groupSize={groupSize}
               onChangeGroupSize={setGroupSize}
               isOnline={adapter.getOnline()}
+              onPressScanQr={() => setActiveTab("SCAN")}
             />
           ) : null}
 
@@ -273,10 +348,13 @@ export const App: React.FC<RiderAppProps> = ({
               riderId={riderId}
               deviceId={deviceId}
               masterPublicKeyHex={masterPublicKeyHex}
+              corridors={bundle.corridors}
               stops={bundle.stops}
               fareSnapshots={bundle.fareSnapshots}
               availablePaise={availablePaise}
               groupSize={groupSize}
+              onChangeGroupSize={setGroupSize}
+              onRouteDetected={setSelectedCorridorId}
               activeTrip={activeTrip}
               onConfirmTapIn={handleConfirmTapIn}
               onConfirmTapOut={handleConfirmTapOut}
@@ -287,27 +365,6 @@ export const App: React.FC<RiderAppProps> = ({
             <TripHistoryScreen trips={trips} onDisputeTrip={handleDisputeTrip} />
           ) : null}
         </View>
-
-        <View style={styles.tabBar}>
-          {(
-            [
-              { id: "EXPLORE", label: "Corridors" },
-              { id: "SCAN", label: activeTrip ? "Tap Out" : "Scan QR" },
-              { id: "TRIPS", label: "Trips" },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => setActiveTab(tab.id)}
-                style={[styles.tabBtn, active && styles.tabBtnActive]}
-              >
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{tab.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
       </SafeAreaView>
     </SyncProvider>
   );
@@ -316,33 +373,79 @@ export const App: React.FC<RiderAppProps> = ({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: RIDER_THEME.colors.bg },
   header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: RIDER_THEME.spacing.md,
-    paddingTop: RIDER_THEME.spacing.sm,
-    paddingBottom: RIDER_THEME.spacing.xs,
+    paddingTop: 8,
+    paddingBottom: 6,
     backgroundColor: RIDER_THEME.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: RIDER_THEME.colors.border,
   },
-  headerTitle: { fontSize: 18, fontWeight: "800", color: RIDER_THEME.colors.text },
-  headerSub: { fontSize: 12, color: RIDER_THEME.colors.textMuted },
-  body: { flex: 1 },
-  tabBar: {
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  logoBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    backgroundColor: RIDER_THEME.colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoText: { color: RIDER_THEME.colors.white, fontSize: 11, fontWeight: "800" },
+  headerTitle: { fontSize: 15, fontWeight: "800", color: RIDER_THEME.colors.text },
+  headerSub: { fontSize: 10, color: RIDER_THEME.colors.textMuted },
+  topTabBar: {
     flexDirection: "row",
     backgroundColor: RIDER_THEME.colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: RIDER_THEME.colors.border,
-    padding: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: RIDER_THEME.colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     gap: 8,
   },
   tabBtn: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 9,
     borderRadius: RIDER_THEME.radius.sm,
     alignItems: "center",
+    backgroundColor: RIDER_THEME.colors.surfaceMuted,
+  },
+  tabBtnScan: {
+    backgroundColor: RIDER_THEME.colors.primarySoft,
+    borderWidth: 1,
+    borderColor: RIDER_THEME.colors.primary,
+  },
+  tabBtnScanActive: {
+    backgroundColor: RIDER_THEME.colors.primary,
   },
   tabBtnActive: { backgroundColor: RIDER_THEME.colors.primarySoft },
-  tabText: { fontSize: 14, fontWeight: "700", color: RIDER_THEME.colors.textMuted },
+  tabText: { fontSize: 13, fontWeight: "700", color: RIDER_THEME.colors.textMuted },
+  tabTextScan: { color: RIDER_THEME.colors.primaryDark },
+  tabTextScanActive: { color: RIDER_THEME.colors.white },
   tabTextActive: { color: RIDER_THEME.colors.primaryDark },
+  headerOnboardPill: {
+    backgroundColor: RIDER_THEME.colors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RIDER_THEME.radius.pill,
+  },
+  headerOnboardText: { fontSize: 12, fontWeight: "800", color: RIDER_THEME.colors.primaryDark },
+  activeBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: RIDER_THEME.colors.primary,
+    marginHorizontal: RIDER_THEME.spacing.md,
+    marginTop: RIDER_THEME.spacing.xs,
+    paddingHorizontal: RIDER_THEME.spacing.md,
+    paddingVertical: 10,
+    borderRadius: RIDER_THEME.radius.md,
+    gap: 8,
+  },
+  activeBannerTitle: { color: RIDER_THEME.colors.white, fontSize: 13, fontWeight: "800" },
+  activeBannerSub: { color: "rgba(255,255,255,0.85)", fontSize: 11 },
+  activeBannerAction: { color: RIDER_THEME.colors.white, fontSize: 13, fontWeight: "800" },
+  body: { flex: 1 },
 });
 
 export default App;
