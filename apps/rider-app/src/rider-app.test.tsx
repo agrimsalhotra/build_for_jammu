@@ -381,4 +381,25 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
     fireEvent.click(screen.getByTestId(`map-stop-${secondStop.id}`));
     expect(screen.getByTestId("fare-estimate-box")).toBeTruthy();
   });
+
+  it("renders Leaflet + OpenStreetMap WebView when online", () => {
+    render(
+      <CorridorExplorerScreen
+        apiBaseUrl="http://localhost:8080"
+        wsBaseUrl="ws://localhost:8080"
+        corridors={SEED_CORRIDORS}
+        stops={SEED_STOPS}
+        fareSnapshots={SEED_FARE_SNAPSHOTS}
+        selectedCorridorId="corr-jnp-bkc"
+        onSelectCorridor={() => {}}
+        groupSize={1}
+        onChangeGroupSize={() => {}}
+        isOnline={true}
+      />,
+    );
+
+    const webview = screen.getByTestId("corridor-osm-webview");
+    expect(webview.getAttribute("data-has-leaflet")).toBe("true");
+    expect(webview.getAttribute("data-has-osm")).toBe("true");
+  });
 });

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { Corridor, HubStop } from "@jammu/contracts";
 import type { LiveMatadorArrival, OccupancyBadge } from "../lib/walletAndTrips.js";
 import { RIDER_THEME } from "../theme.js";
@@ -20,7 +21,7 @@ interface ProjectedPoint {
   yPct: number;
 }
 
-const MAP_HEIGHT = 240;
+const MAP_HEIGHT = 260;
 
 function projectLatLon(
   lat: number,
@@ -29,7 +30,6 @@ function projectLatLon(
 ): ProjectedPoint {
   const latSpan = Math.max(bounds.maxLat - bounds.minLat, 0.002);
   const lonSpan = Math.max(bounds.maxLon - bounds.minLon, 0.002);
-  // Pad 14% on each side so markers & labels never clip at map edges
   const xPct = 14 + ((lon - bounds.minLon) / lonSpan) * 72;
   const yPct = 14 + (1 - (lat - bounds.minLat) / latSpan) * 72;
   return {
@@ -49,6 +49,155 @@ function getVehicleBadgeColor(badge: OccupancyBadge): string {
   }
 }
 
+export function buildLeafletMapHtml(params: {
+  stops: readonly HubStop[];
+  arrivals: readonly LiveMatadorArrival[];
+  originStopId: string;
+  destinationStopId: string;
+}): string {
+  const { stops, arrivals, originStopId, destinationStopId } = params;
+
+  const stopPayload = stops.map((s) => ({
+    id: s.id,
+    name: s.name,
+    lat: s.latitude,
+    lon: s.longitude,
+    order: s.sequenceOrder,
+    isOrigin: s.id === originStopId,
+    isDest: s.id === destinationStopId,
+  }));
+
+  const originOrder = stops.find((s) => s.id === originStopId)?.sequenceOrder ?? -1;
+  const destOrder = stops.find((s) => s.id === destinationStopId)?.sequenceOrder ?? -1;
+  const minOrder = Math.min(originOrder, destOrder);
+  const maxOrder = Math.max(originOrder, destOrder);
+
+  const stretchCoords =
+    originOrder >= 0 && destOrder >= 0
+      ? stops
+          .filter((s) => s.sequenceOrder >= minOrder && s.sequenceOrder <= maxOrder)
+          .map((s) => [s.latitude, s.longitude])
+      : [];
+
+  const vehiclePayload = arrivals.map((v) => {
+    const prevStop = stops.find((s) => s.id === v.lastPassedStopId);
+    const nextStop = stops.find((s) => s.id === v.nextStopId);
+    const lat =
+      typeof v.lat === "number"
+        ? v.lat
+        : prevStop && nextStop
+          ? (prevStop.latitude + nextStop.latitude) / 2
+          : (prevStop ?? nextStop ?? stops[0])?.latitude ?? 32.7266;
+    const lon =
+      typeof v.lon === "number"
+        ? v.lon
+        : prevStop && nextStop
+          ? (prevStop.longitude + nextStop.longitude) / 2
+          : (prevStop ?? nextStop ?? stops[0])?.longitude ?? 74.857;
+    return {
+      vehicleId: v.vehicleId,
+      reg: v.registrationNumber,
+      shortReg: v.registrationNumber.slice(-4),
+      lat,
+      lon,
+      badge: v.occupancyBadge,
+      color: getVehicleBadgeColor(v.occupancyBadge),
+      eta: v.etaMinutes,
+      estimated: Boolean(v.isEstimatedDeadReckoning),
+    };
+  });
+
+  const dataJson = JSON.stringify({
+    stops: stopPayload,
+    stretchCoords,
+    vehicles: vehiclePayload,
+  });
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #e8f1f5; }
+    .matador-pin {
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 12px;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      white-space: nowrap;
+    }
+    .stop-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #0f172a;
+      background: rgba(255,255,255,0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 1px 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const DATA = ${dataJson};
+    const map = L.map("map", { zoomControl: true, attributionControl: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19
+    }).addTo(map);
+
+    const routeCoords = DATA.stops.map(s => [s.lat, s.lon]);
+    if (routeCoords.length > 1) {
+      L.polyline(routeCoords, { color: "#64748b", weight: 4, opacity: 0.75 }).addTo(map);
+      map.fitBounds(routeCoords, { padding: [28, 28] });
+    } else {
+      map.setView([32.7266, 74.8570], 13);
+    }
+
+    if (DATA.stretchCoords.length > 1) {
+      L.polyline(DATA.stretchCoords, { color: "#1d4ed8", weight: 6, opacity: 0.95 }).addTo(map);
+    }
+
+    DATA.stops.forEach(s => {
+      const fill = s.isOrigin ? "#1d4ed8" : s.isDest ? "#7c3aed" : "#ffffff";
+      const stroke = s.isOrigin ? "#1d4ed8" : s.isDest ? "#7c3aed" : "#0f172a";
+      const marker = L.circleMarker([s.lat, s.lon], {
+        radius: s.isOrigin || s.isDest ? 8 : 6,
+        color: stroke,
+        weight: 3,
+        fillColor: fill,
+        fillOpacity: 1
+      }).addTo(map);
+      marker.bindTooltip(s.name, { permanent: true, direction: "top", offset: [0, -8], className: "stop-label" });
+      marker.on("click", () => {
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: "SELECT_STOP", stopId: s.id }));
+        }
+      });
+    });
+
+    DATA.vehicles.forEach(v => {
+      const icon = L.divIcon({
+        className: "",
+        html: '<div class="matador-pin" style="background:' + v.color + ';' + (v.estimated ? 'border-style:dashed;' : '') + '">' + v.shortReg + '</div>',
+        iconSize: [44, 22],
+        iconAnchor: [22, 11]
+      });
+      L.marker([v.lat, v.lon], { icon }).addTo(map)
+        .bindPopup("<b>" + v.reg + "</b><br/>" + v.badge + " · " + v.eta + " min");
+    });
+  </script>
+</body>
+</html>`;
+}
+
 export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
   corridor,
   stops,
@@ -61,6 +210,36 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
 }) => {
   const [tapTarget, setTapTarget] = useState<"ORIGIN" | "DEST">("ORIGIN");
 
+  const leafletHtml = useMemo(
+    () =>
+      buildLeafletMapHtml({
+        stops,
+        arrivals,
+        originStopId,
+        destinationStopId,
+      }),
+    [stops, arrivals, originStopId, destinationStopId],
+  );
+
+  const handleWebViewMessage = (event: WebViewMessageEvent) => {
+    try {
+      const parsed = JSON.parse(event.nativeEvent.data) as {
+        type?: string;
+        stopId?: string;
+      };
+      if (parsed.type === "SELECT_STOP" && parsed.stopId) {
+        if (tapTarget === "ORIGIN") {
+          onSelectOriginStop(parsed.stopId);
+        } else {
+          onSelectDestinationStop(parsed.stopId);
+        }
+      }
+    } catch {
+      // ignore malformed WebView bridge message
+    }
+  };
+
+  // Offline schematic fallback for tunnel / dead-zone mode when OSM tiles are unreachable
   const { bounds, stopPoints, segments, vehiclePoints } = useMemo(() => {
     if (stops.length === 0) {
       return {
@@ -101,7 +280,6 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
     const minOrder = Math.min(originOrder, destOrder);
     const maxOrder = Math.max(originOrder, destOrder);
 
-    // Approximate 320px canvas width for segment angle/length calculation
     const approxWidth = 320;
     const segs = [];
     for (let i = 0; i < pts.length - 1; i++) {
@@ -169,8 +347,8 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
             Corridor Map · {corridor?.code ?? "Jammu"}
           </Text>
           <Text style={styles.subtitle}>
-            {isOnline ? "Live GPS + Hub Route" : "Offline Cached Route Map"} · {arrivals.length} Matador
-            {arrivals.length === 1 ? "" : "s"}
+            {isOnline ? "OpenStreetMap · Live Matadors" : "Offline Route Map (Cached)"} ·{" "}
+            {arrivals.length} Matador{arrivals.length === 1 ? "" : "s"}
           </Text>
         </View>
         <View style={styles.modeToggle}>
@@ -195,101 +373,108 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
         </View>
       </View>
 
-      <View style={styles.mapCanvas} testID="corridor-map-canvas">
-        {/* Subtle Jammu map grid lines */}
-        <View style={[styles.gridLineH, { top: "25%" }]} />
-        <View style={[styles.gridLineH, { top: "50%" }]} />
-        <View style={[styles.gridLineH, { top: "75%" }]} />
-        <View style={[styles.gridLineV, { left: "25%" }]} />
-        <View style={[styles.gridLineV, { left: "50%" }]} />
-        <View style={[styles.gridLineV, { left: "75%" }]} />
-
-        {/* Route polyline segments */}
-        {segments.map((seg) => (
-          <View
-            key={seg.key}
-            style={[
-              styles.routeSegment,
-              seg.inStretch && styles.routeSegmentActive,
-              {
-                left: `${seg.leftPct}%`,
-                top: `${seg.topPct}%`,
-                width: seg.lengthPx,
-                transform: [
-                  { translateX: -seg.lengthPx / 2 },
-                  { translateY: -2 },
-                  { rotate: `${seg.angleDeg}deg` },
-                ],
-              },
-            ]}
+      {isOnline ? (
+        <View style={styles.webViewWrap} testID="corridor-osm-webview-wrap">
+          <WebView
+            testID="corridor-osm-webview"
+            source={{ html: leafletHtml }}
+            onMessage={handleWebViewMessage}
+            style={styles.webView}
           />
-        ))}
+        </View>
+      ) : (
+        <View style={styles.mapCanvas} testID="corridor-map-canvas">
+          <View style={[styles.gridLineH, { top: "25%" }]} />
+          <View style={[styles.gridLineH, { top: "50%" }]} />
+          <View style={[styles.gridLineH, { top: "75%" }]} />
+          <View style={[styles.gridLineV, { left: "25%" }]} />
+          <View style={[styles.gridLineV, { left: "50%" }]} />
+          <View style={[styles.gridLineV, { left: "75%" }]} />
 
-        {/* Hub stops */}
-        {stopPoints.map(({ stop, point }) => {
-          const isOrigin = stop.id === originStopId;
-          const isDest = stop.id === destinationStopId;
-          return (
-            <TouchableOpacity
-              key={stop.id}
-              testID={`map-stop-${stop.id}`}
-              onPress={() => {
-                if (tapTarget === "ORIGIN") {
-                  onSelectOriginStop(stop.id);
-                } else {
-                  onSelectDestinationStop(stop.id);
-                }
-              }}
-              style={[
-                styles.stopMarkerWrap,
-                {
-                  left: `${point.xPct}%`,
-                  top: `${point.yPct}%`,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.stopDot,
-                  isOrigin && styles.stopDotOrigin,
-                  isDest && styles.stopDotDest,
-                ]}
-              />
-              <Text style={styles.stopLabel} numberOfLines={1}>
-                {stop.name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-
-        {/* Live Matador markers */}
-        {vehiclePoints.map(({ vehicle, point }) => {
-          const bg = getVehicleBadgeColor(vehicle.occupancyBadge);
-          return (
+          {segments.map((seg) => (
             <View
-              key={vehicle.vehicleId}
-              testID={`map-vehicle-${vehicle.vehicleId}`}
+              key={seg.key}
               style={[
-                styles.vehicleMarker,
+                styles.routeSegment,
+                seg.inStretch && styles.routeSegmentActive,
                 {
-                  left: `${point.xPct}%`,
-                  top: `${point.yPct}%`,
-                  backgroundColor: bg,
-                  borderStyle: vehicle.isEstimatedDeadReckoning ? "dashed" : "solid",
+                  left: `${seg.leftPct}%`,
+                  top: `${seg.topPct}%`,
+                  width: seg.lengthPx,
+                  transform: [
+                    { translateX: -seg.lengthPx / 2 },
+                    { translateY: -2 },
+                    { rotate: `${seg.angleDeg}deg` },
+                  ],
                 },
               ]}
-            >
-              <Text style={styles.vehicleMarkerText}>
-                {vehicle.registrationNumber.slice(-4)}
-              </Text>
-            </View>
-          );
-        })}
+            />
+          ))}
 
-        <Text style={styles.boundsCaption}>
-          {bounds.minLat.toFixed(3)}°N–{bounds.maxLat.toFixed(3)}°N · {bounds.minLon.toFixed(3)}°E
-        </Text>
-      </View>
+          {stopPoints.map(({ stop, point }) => {
+            const isOrigin = stop.id === originStopId;
+            const isDest = stop.id === destinationStopId;
+            return (
+              <TouchableOpacity
+                key={stop.id}
+                testID={`map-stop-${stop.id}`}
+                onPress={() => {
+                  if (tapTarget === "ORIGIN") {
+                    onSelectOriginStop(stop.id);
+                  } else {
+                    onSelectDestinationStop(stop.id);
+                  }
+                }}
+                style={[
+                  styles.stopMarkerWrap,
+                  {
+                    left: `${point.xPct}%`,
+                    top: `${point.yPct}%`,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stopDot,
+                    isOrigin && styles.stopDotOrigin,
+                    isDest && styles.stopDotDest,
+                  ]}
+                />
+                <Text style={styles.stopLabel} numberOfLines={1}>
+                  {stop.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+
+          {vehiclePoints.map(({ vehicle, point }) => {
+            const bg = getVehicleBadgeColor(vehicle.occupancyBadge);
+            return (
+              <View
+                key={vehicle.vehicleId}
+                testID={`map-vehicle-${vehicle.vehicleId}`}
+                style={[
+                  styles.vehicleMarker,
+                  {
+                    left: `${point.xPct}%`,
+                    top: `${point.yPct}%`,
+                    backgroundColor: bg,
+                    borderStyle: vehicle.isEstimatedDeadReckoning ? "dashed" : "solid",
+                  },
+                ]}
+              >
+                <Text style={styles.vehicleMarkerText}>
+                  {vehicle.registrationNumber.slice(-4)}
+                </Text>
+              </View>
+            );
+          })}
+
+          <Text style={styles.boundsCaption}>
+            {bounds.minLat.toFixed(3)}°N–{bounds.maxLat.toFixed(3)}°N · {bounds.minLon.toFixed(3)}°E
+          </Text>
+        </View>
+      )}
 
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
@@ -365,6 +550,17 @@ const styles = StyleSheet.create({
   },
   modeBtnTextActive: {
     color: "#FFFFFF",
+  },
+  webViewWrap: {
+    height: MAP_HEIGHT,
+    borderRadius: RIDER_THEME.radius.md,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: RIDER_THEME.colors.border,
+  },
+  webView: {
+    flex: 1,
+    height: MAP_HEIGHT,
   },
   mapCanvas: {
     height: MAP_HEIGHT,
