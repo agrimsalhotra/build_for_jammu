@@ -26,7 +26,7 @@ interface ProjectedPoint {
   yPct: number;
 }
 
-const MAP_HEIGHT = 280;
+const MAP_HEIGHT = 320;
 
 const ROUTE_COLOR_PALETTE = [
   "#1D4ED8", // Royal Blue (Janipur - Bikram Chowk)

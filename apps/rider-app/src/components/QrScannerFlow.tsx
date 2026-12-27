@@ -230,9 +230,14 @@ export const QrScannerFlow: React.FC<QrScannerFlowProps> = ({
           <Text style={styles.activeTripTitle}>
             Onboard Matador {activeTrip.registrationNumber} · Tap out before leaving
           </Text>
+          <View style={styles.tripProgressBar} testID="active-trip-progress-bar">
+            <Text style={styles.progressStopText}>{activeTrip.originStopName}</Text>
+            <Text style={styles.progressTrack}>●━━🚌━━○</Text>
+            <Text style={styles.progressStopText}>Tap Out Hub</Text>
+          </View>
           <Text style={styles.activeTripMeta}>
-            Boarded at {activeTrip.originStopName} · {activeTrip.remainingCount} of{" "}
-            {activeTrip.totalBoardedCount} rider(s) onboard · Hold {formatRupees(activeTrip.heldPaise)}
+            {activeTrip.remainingCount} of {activeTrip.totalBoardedCount} rider(s) onboard · Hold{" "}
+            {formatRupees(activeTrip.heldPaise)}
           </Text>
 
           {activeTrip.remainingCount > 1 ? (
@@ -413,6 +418,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   activeTripTitle: { fontSize: 16, fontWeight: "800", color: RIDER_THEME.colors.primaryDark },
+  tripProgressBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "rgba(255,255,255,0.8)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RIDER_THEME.radius.sm,
+    gap: 6,
+  },
+  progressStopText: { fontSize: 11, fontWeight: "800", color: RIDER_THEME.colors.text },
+  progressTrack: { fontSize: 13, fontWeight: "800", color: RIDER_THEME.colors.primary },
   activeTripMeta: { fontSize: 13, color: RIDER_THEME.colors.text },
   partialExitRow: { marginTop: 4, gap: 6 },
   partialLabel: { fontSize: 12, fontWeight: "700", color: RIDER_THEME.colors.primaryDark },

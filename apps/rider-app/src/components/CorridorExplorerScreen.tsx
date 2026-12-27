@@ -290,23 +290,30 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
         isOnline={isOnline}
       />
 
-      <View style={styles.card}>
-        <View style={styles.rowBetween}>
-          <View>
-            <Text style={styles.cardTitle}>Fare Preview &amp; Boarding</Text>
-            <Text style={styles.metaText}>
-              {originStopName} → {destStopName} (tap map stops or edit)
+      <View style={styles.bottomSheet} testID="uber-rapido-bottom-sheet">
+        <View style={styles.sheetHandle} />
+
+        {/* Uber/Rapido-style "Where to?" Hub Stretch Pill */}
+        <TouchableOpacity
+          testID="hub-stretch-pill"
+          onPress={() => setShowStopPicker((prev) => !prev)}
+          style={styles.whereToPill}
+        >
+          <View style={styles.whereToDots}>
+            <View style={styles.dotOrigin} />
+            <View style={styles.dotLine} />
+            <View style={styles.dotDest} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.whereToLabel}>BOARDING → DESTINATION HUB</Text>
+            <Text style={styles.whereToValue}>
+              {originStopName} → {destStopName}
             </Text>
           </View>
-          <TouchableOpacity
-            onPress={() => setShowStopPicker((prev) => !prev)}
-            style={styles.editStopsBtn}
-          >
-            <Text style={styles.editStopsText}>
-              {showStopPicker ? "Hide Stops" : "Edit Stops"}
-            </Text>
-          </TouchableOpacity>
-        </View>
+          <Text style={styles.editStopsText}>
+            {showStopPicker ? "Done" : "Change"}
+          </Text>
+        </TouchableOpacity>
 
         {showStopPicker ? (
           <View style={styles.stopPickerWrap}>
@@ -370,15 +377,14 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
             ) : null}
           </View>
         ) : null}
-      </View>
 
-      <View style={styles.card}>
-        <View style={styles.rowBetween}>
+        <View style={styles.sheetSectionHeader}>
           <Text style={styles.cardTitle}>Approaching Matadors</Text>
           <Text style={styles.metaText}>
             {feedMode === "OFFLINE" ? "Offline Cache" : feedMode === "WS" ? "Live WS" : "Polling"}
           </Text>
         </View>
+
         {sortedArrivals.length === 0 ? (
           <Text style={styles.emptyText}>
             No live Matadors reported on this corridor yet. You can still scan a conductor QR to board offline.
@@ -387,24 +393,34 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
           sortedArrivals.map((matador, idx) => {
             const badgeStyle = getBadgeColors(matador.occupancyBadge);
             return (
-              <View key={matador.vehicleId} style={styles.arrivalRow}>
+              <View
+                key={matador.vehicleId}
+                testID={`matador-ride-card-${matador.vehicleId}`}
+                style={[styles.rideCard, idx === 0 && styles.rideCardSelected]}
+              >
+                <View style={styles.rideIconBox}>
+                  <Text style={styles.rideIconEmoji}>🚌</Text>
+                </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.vehicleHeaderRow}>
                     <Text style={styles.vehicleTitle}>{matador.registrationNumber}</Text>
-                    {idx === 0 ? (
-                      <View style={styles.nextBadge}>
-                        <Text style={styles.nextBadgeText}>Next · {matador.etaMinutes}m</Text>
-                      </View>
-                    ) : null}
+                    <View style={[styles.badge, { backgroundColor: badgeStyle.bg }]}>
+                      <Text style={[styles.badgeText, { color: badgeStyle.fg }]}>
+                        {matador.occupancyBadge}
+                      </Text>
+                    </View>
                   </View>
                   <Text style={styles.metaText}>
-                    {matador.lastPassedStopName} → {matador.nextStopName} · {matador.etaMinutes} min
+                    {matador.etaMinutes} min away · Next: {matador.nextStopName}
                     {matador.isEstimatedDeadReckoning ? " (Est.)" : ""}
                   </Text>
                 </View>
-                <View style={[styles.badge, { backgroundColor: badgeStyle.bg }]}>
-                  <Text style={[styles.badgeText, { color: badgeStyle.fg }]}>
-                    {matador.occupancyBadge}
+                <View style={styles.rideFareCol}>
+                  <Text style={styles.rideFareText}>
+                    {fareEstimate ? formatRupees(fareEstimate.totalFarePaise) : "₹15"}
+                  </Text>
+                  <Text style={styles.rideEtaTag}>
+                    {idx === 0 ? "Fastest" : `${matador.etaMinutes}m`}
                   </Text>
                 </View>
               </View>
@@ -442,6 +458,115 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: RIDER_THEME.colors.border,
     gap: 10,
+  },
+  bottomSheet: {
+    backgroundColor: RIDER_THEME.colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomLeftRadius: RIDER_THEME.radius.lg,
+    borderBottomRightRadius: RIDER_THEME.radius.lg,
+    padding: RIDER_THEME.spacing.md,
+    borderWidth: 1,
+    borderColor: RIDER_THEME.colors.border,
+    gap: 12,
+    marginTop: -6,
+  },
+  sheetHandle: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: RIDER_THEME.colors.border,
+    marginBottom: 2,
+  },
+  whereToPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: RIDER_THEME.colors.surfaceMuted,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: RIDER_THEME.colors.border,
+  },
+  whereToDots: {
+    alignItems: "center",
+    gap: 2,
+  },
+  dotOrigin: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: RIDER_THEME.colors.primary,
+  },
+  dotLine: {
+    width: 2,
+    height: 10,
+    backgroundColor: RIDER_THEME.colors.textMuted,
+  },
+  dotDest: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+    backgroundColor: "#7C3AED",
+  },
+  whereToLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: RIDER_THEME.colors.textMuted,
+  },
+  whereToValue: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: RIDER_THEME.colors.text,
+    marginTop: 1,
+  },
+  sheetSectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 4,
+  },
+  rideCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: RIDER_THEME.colors.border,
+    backgroundColor: RIDER_THEME.colors.surface,
+  },
+  rideCardSelected: {
+    borderWidth: 2,
+    borderColor: RIDER_THEME.colors.primary,
+    backgroundColor: "#F8FAFC",
+  },
+  rideIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: RIDER_THEME.colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rideIconEmoji: {
+    fontSize: 20,
+  },
+  rideFareCol: {
+    alignItems: "flex-end",
+  },
+  rideFareText: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: RIDER_THEME.colors.text,
+  },
+  rideEtaTag: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: RIDER_THEME.colors.success,
+    marginTop: 2,
   },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   cardTitle: { fontSize: 15, fontWeight: "700", color: RIDER_THEME.colors.text },
