@@ -72,11 +72,11 @@ if (rootEl) {
       <div
         style={{
           minHeight: "100vh",
-          backgroundColor: "#E7E2D8",
+          backgroundColor: "#DCE6F0",
           display: "flex",
           justifyContent: "center",
           padding: "16px 8px",
-          fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+          fontFamily: "'Montserrat', system-ui, -apple-system, sans-serif",
         }}
       >
         <div
@@ -85,8 +85,8 @@ if (rootEl) {
             maxWidth: 440,
             borderRadius: 24,
             overflow: "hidden",
-            boxShadow: "0 20px 50px rgba(28, 25, 23, 0.16)",
-            backgroundColor: "#F6F3EC",
+            boxShadow: "0 20px 50px rgba(12, 35, 60, 0.14)",
+            backgroundColor: "#FFFFFF",
           }}
         >
           <CrewApp fetchImpl={webDemoFetch} initialOnline={true} />

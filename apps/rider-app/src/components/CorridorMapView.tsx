@@ -29,11 +29,11 @@ interface ProjectedPoint {
 const MAP_HEIGHT = 320;
 
 const ROUTE_COLOR_PALETTE = [
-  "#C2410C", // Terracotta (Janipur - Bikram Chowk)
-  "#0F766E", // Tawi Teal (Talab Tillo - Jewel)
-  "#4338CA", // Deep Indigo (Gandhi Nagar - Railway Station)
-  "#B45309", // Marigold
-  "#15803D", // Pine
+  "#0C233C", // Deep Navy (Janipur - Bikram Chowk)
+  "#4B9B5B", // Leaf Green (Talab Tillo - Jewel)
+  "#F5B400", // Taxi Marigold (Gandhi Nagar - Railway Station)
+  "#4A90E2", // Sky Blue
+  "#F2543D", // Coral Red
 ] as const;
 
 export function getRouteColor(corridorId: string, index: number): string {

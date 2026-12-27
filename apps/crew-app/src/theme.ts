@@ -1,29 +1,30 @@
 /**
- * Tawi & Saffron daylight-readable theme designed for bumpy Jammu Matador rides
+ * Montserrat + Deep Navy & Taxi Marigold theme designed for bumpy Jammu Matador rides
  * and one-handed operation (minimum 56dp tap targets).
  */
 export const THEME = {
   colors: {
-    background: "#F6F3EC", // Warm Himalayan sandstone paper
-    surface: "#FFFDF9", // Crisp warm ivory
-    surfaceAlt: "#FFEDD5", // Soft saffron tint
-    ink: "#1C1917", // Espresso charcoal ink
-    inkMuted: "#57534E", // Warm stone muted text
-    border: "#DDD5C7", // Warm hairline border
-    primary: "#C2410C", // Jammu terracotta / burnt saffron
+    background: "#F5F8FB", // Soft cloud white
+    surface: "#FFFFFF", // Crisp white card
+    surfaceAlt: "#FEF6D8", // Soft taxi marigold tint
+    ink: "#0C233C", // Deep maritime navy ink
+    inkMuted: "#5B6E82", // Muted slate-navy
+    border: "#D5E0EC", // Clean sky hairline
+    primary: "#0C233C", // Deep navy primary CTA
     primaryText: "#FFFFFF",
-    success: "#15803D", // Pine green
-    successBg: "#DCFCE7",
-    warning: "#B45309", // Marigold amber
-    warningBg: "#FEF3C7",
-    danger: "#B91C1C",
-    dangerBg: "#FEE2E2",
-    ringTrack: "#DDD5C7",
-    ringProgress: "#15803D",
+    accent: "#F5B400", // Taxi marigold yellow
+    success: "#4B9B5B", // Leaf green
+    successBg: "#E3F4E6",
+    warning: "#E5A400", // Marigold amber
+    warningBg: "#FEF6D8",
+    danger: "#F2543D", // Coral red
+    dangerBg: "#FDE7E3",
+    ringTrack: "#D5E0EC",
+    ringProgress: "#4B9B5B",
   },
   fonts: {
-    sans: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
-    mono: "'JetBrains Mono', ui-monospace, monospace",
+    sans: "'Montserrat', system-ui, -apple-system, sans-serif",
+    mono: "'Montserrat', ui-monospace, monospace",
   },
   tapTargetMinHeight: 56,
   largeTapTargetHeight: 64,
