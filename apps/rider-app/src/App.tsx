@@ -364,14 +364,16 @@ export const App: React.FC<RiderAppProps> = ({
           </View>
         </View>
 
-        <WalletAndGroupBar
-          availablePaise={availablePaise}
-          heldPaise={heldPaise}
-          groupSize={groupSize}
-          onChangeGroupSize={setGroupSize}
-          onTopUp={handleTopUp}
-          isTopUpLoading={isTopUpLoading}
-        />
+        {activeTab === "SCAN" || activeTab === "PROFILE" ? (
+          <WalletAndGroupBar
+            availablePaise={availablePaise}
+            heldPaise={heldPaise}
+            groupSize={groupSize}
+            onChangeGroupSize={setGroupSize}
+            onTopUp={handleTopUp}
+            isTopUpLoading={isTopUpLoading}
+          />
+        ) : null}
 
         {activeTrip && activeTab !== "SCAN" ? (
           <TouchableOpacity

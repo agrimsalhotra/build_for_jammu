@@ -258,24 +258,6 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.pillRow}>
-        {corridors.map((corridor) => {
-          const active = corridor.id === selectedCorridorId;
-          return (
-            <TouchableOpacity
-              key={corridor.id}
-              accessibilityRole="button"
-              onPress={() => onSelectCorridor(corridor.id)}
-              style={[styles.pill, active && styles.pillActive]}
-            >
-              <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                {corridor.code} · {corridor.name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
       <CorridorMapView
         corridor={corridors.find((c) => c.id === selectedCorridorId)}
         allCorridors={corridors}
