@@ -332,4 +332,53 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
       expect(onDisputeTrip).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("renders visible Jammu Corridor Map with hub stops, live Matador markers, and interactive stop selection", () => {
+    const corrStops = SEED_STOPS.filter((s) => s.corridorId === "corr-jnp-bkc").sort(
+      (a, b) => a.sequenceOrder - b.sequenceOrder,
+    );
+    const firstStop = corrStops[0]!;
+    const secondStop = corrStops[1]!;
+
+    render(
+      <CorridorExplorerScreen
+        apiBaseUrl="http://localhost:8080"
+        wsBaseUrl="ws://localhost:8080"
+        corridors={SEED_CORRIDORS}
+        stops={SEED_STOPS}
+        fareSnapshots={SEED_FARE_SNAPSHOTS}
+        selectedCorridorId="corr-jnp-bkc"
+        onSelectCorridor={() => {}}
+        groupSize={1}
+        onChangeGroupSize={() => {}}
+        isOnline={false}
+        initialArrivals={[
+          {
+            vehicleId: "veh-map-1",
+            registrationNumber: "JK02-AB-4321",
+            corridorId: "corr-jnp-bkc",
+            shiftId: "shift-1",
+            lastPassedStopId: firstStop.id,
+            lastPassedStopName: firstStop.name,
+            nextStopId: secondStop.id,
+            nextStopName: secondStop.name,
+            etaMinutes: 3,
+            occupancyBadge: "Seats",
+            lat: firstStop.latitude,
+            lon: firstStop.longitude,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId("corridor-map-card")).toBeTruthy();
+    expect(screen.getByTestId("corridor-map-canvas")).toBeTruthy();
+    expect(screen.getByTestId(`map-stop-${firstStop.id}`)).toBeTruthy();
+    expect(screen.getByTestId("map-vehicle-veh-map-1").textContent).toContain("4321");
+
+    // Tap Set Start -> tap secondStop on map to update origin stop
+    fireEvent.click(screen.getByTestId("map-tap-mode-origin"));
+    fireEvent.click(screen.getByTestId(`map-stop-${secondStop.id}`));
+    expect(screen.getByTestId("fare-estimate-box")).toBeTruthy();
+  });
 });

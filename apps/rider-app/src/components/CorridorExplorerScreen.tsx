@@ -8,6 +8,7 @@ import {
   type OccupancyBadge,
 } from "../lib/walletAndTrips.js";
 import { formatRupees, RIDER_THEME } from "../theme.js";
+import { CorridorMapView } from "./CorridorMapView.js";
 
 export interface CorridorExplorerProps {
   apiBaseUrl: string;
@@ -90,6 +91,9 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
             vehicleId: string;
             registrationNumber?: string;
             shiftId?: string;
+            lat?: number;
+            lon?: number;
+            distanceAlongCorridorMeters?: number;
             lastPassedStopId?: string;
             nextStopId?: string;
             etaMinutes?: number;
@@ -104,6 +108,9 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
             registrationNumber: v.registrationNumber ?? v.vehicleId,
             corridorId: selectedCorridorId,
             shiftId: v.shiftId ?? "",
+            lat: v.lat,
+            lon: v.lon,
+            distanceAlongCorridorMeters: v.distanceAlongCorridorMeters,
             lastPassedStopId: v.lastPassedStopId ?? "",
             lastPassedStopName:
               corridorStops.find((s) => s.id === v.lastPassedStopId)?.name ?? "En route",
@@ -201,6 +208,17 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
           );
         })}
       </View>
+
+      <CorridorMapView
+        corridor={corridors.find((c) => c.id === selectedCorridorId)}
+        stops={corridorStops}
+        arrivals={arrivals}
+        originStopId={originStopId}
+        destinationStopId={destinationStopId}
+        onSelectOriginStop={setOriginStopId}
+        onSelectDestinationStop={setDestinationStopId}
+        isOnline={isOnline}
+      />
 
       <View style={styles.card}>
         <View style={styles.rowBetween}>

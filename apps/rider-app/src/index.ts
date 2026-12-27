@@ -1,5 +1,6 @@
 export { App, type RiderAppProps } from "./App.js";
 export { CorridorExplorerScreen, type CorridorExplorerProps } from "./components/CorridorExplorerScreen.js";
+export { CorridorMapView, type CorridorMapViewProps } from "./components/CorridorMapView.js";
 export { WalletAndGroupBar, type WalletAndGroupBarProps } from "./components/WalletAndGroupBar.js";
 export { QrScannerFlow, type QrScannerFlowProps } from "./components/QrScannerFlow.js";
 export { TripHistoryScreen, type TripHistoryScreenProps } from "./components/TripHistoryScreen.js";

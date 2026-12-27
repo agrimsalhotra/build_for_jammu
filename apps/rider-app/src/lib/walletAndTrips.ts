@@ -20,6 +20,9 @@ export interface LiveMatadorArrival {
   etaMinutes: number;
   occupancyBadge: OccupancyBadge;
   isEstimatedDeadReckoning?: boolean;
+  lat?: number;
+  lon?: number;
+  distanceAlongCorridorMeters?: number;
 }
 
 export interface ActiveTrip {
