@@ -22,6 +22,7 @@ export interface CorridorExplorerProps {
   onChangeGroupSize: (count: number) => void;
   isOnline: boolean;
   initialArrivals?: LiveMatadorArrival[];
+  onPressScanQr?: () => void;
 }
 
 function getBadgeColors(badge: OccupancyBadge): { bg: string; fg: string } {
@@ -44,10 +45,12 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
   selectedCorridorId,
   onSelectCorridor,
   groupSize,
-  onChangeGroupSize,
+  onChangeGroupSize: _onChangeGroupSize,
   isOnline,
   initialArrivals = [],
+  onPressScanQr,
 }) => {
+  const [showStopPicker, setShowStopPicker] = useState(false);
   const corridorStops = useMemo(
     () =>
       stops
@@ -61,6 +64,7 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
     corridorStops[corridorStops.length - 1]?.id ?? "",
   );
   const [arrivals, setArrivals] = useState<LiveMatadorArrival[]>(initialArrivals);
+  const [nearbyArrivals, setNearbyArrivals] = useState<LiveMatadorArrival[]>(initialArrivals);
   const [feedMode, setFeedMode] = useState<"WS" | "POLLING" | "OFFLINE">(
     isOnline ? "WS" : "OFFLINE",
   );
@@ -79,6 +83,59 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
     let cancelled = false;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let ws: WebSocket | null = null;
+
+    const pollAllNearby = async () => {
+      try {
+        const results = await Promise.all(
+          corridors.map(async (c) => {
+            const res = await fetch(
+              `${apiBaseUrl}/api/telemetry/corridors/${encodeURIComponent(c.id)}/live`,
+            );
+            if (!res.ok) return [];
+            const data = (await res.json()) as {
+              vehicles?: Array<{
+                vehicleId: string;
+                registrationNumber?: string;
+                shiftId?: string;
+                lat?: number;
+                lon?: number;
+                distanceAlongCorridorMeters?: number;
+                lastPassedStopId?: string;
+                nextStopId?: string;
+                etaMinutes?: number;
+                occupancyBadge?: string;
+                status?: string;
+              }>;
+            };
+            if (!Array.isArray(data.vehicles)) return [];
+            return data.vehicles.map((v) => ({
+              vehicleId: v.vehicleId,
+              registrationNumber: v.registrationNumber ?? v.vehicleId,
+              corridorId: c.id,
+              shiftId: v.shiftId ?? "",
+              lat: v.lat,
+              lon: v.lon,
+              distanceAlongCorridorMeters: v.distanceAlongCorridorMeters,
+              lastPassedStopId: v.lastPassedStopId ?? "",
+              lastPassedStopName:
+                stops.find((s) => s.id === v.lastPassedStopId)?.name ?? "En route",
+              nextStopId: v.nextStopId ?? "",
+              nextStopName:
+                stops.find((s) => s.id === v.nextStopId)?.name ?? "Next Hub",
+              etaMinutes: v.etaMinutes ?? 5,
+              occupancyBadge: mapOccupancyToBadge(v.occupancyBadge),
+              isEstimatedDeadReckoning: v.status === "ESTIMATED",
+            }));
+          }),
+        );
+        const flat = results.flat();
+        if (!cancelled && flat.length > 0) {
+          setNearbyArrivals(flat);
+        }
+      } catch {
+        // Keep last known nearby arrivals when backend is offline
+      }
+    };
 
     const pollLive = async () => {
       try {
@@ -162,8 +219,10 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
     }
 
     void pollLive();
+    void pollAllNearby();
     pollTimer = setInterval(() => {
       void pollLive();
+      void pollAllNearby();
     }, 10000);
 
     return () => {
@@ -188,9 +247,17 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
     }
   }, [selectedCorridorId, originStopId, destinationStopId, groupSize, fareSnapshots]);
 
+  const sortedArrivals = useMemo(
+    () => [...arrivals].sort((a, b) => a.etaMinutes - b.etaMinutes),
+    [arrivals],
+  );
+  const originStopName =
+    corridorStops.find((s) => s.id === originStopId)?.name ?? "Select start";
+  const destStopName =
+    corridorStops.find((s) => s.id === destinationStopId)?.name ?? "Select end";
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.sectionTitle}>1. Pick Jammu Corridor</Text>
       <View style={styles.pillRow}>
         {corridors.map((corridor) => {
           const active = corridor.id === selectedCorridorId;
@@ -211,8 +278,11 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
 
       <CorridorMapView
         corridor={corridors.find((c) => c.id === selectedCorridorId)}
+        allCorridors={corridors}
         stops={corridorStops}
-        arrivals={arrivals}
+        allStops={stops}
+        arrivals={sortedArrivals}
+        nearbyArrivals={nearbyArrivals}
         originStopId={originStopId}
         destinationStopId={destinationStopId}
         onSelectOriginStop={setOriginStopId}
@@ -222,24 +292,113 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
 
       <View style={styles.card}>
         <View style={styles.rowBetween}>
+          <View>
+            <Text style={styles.cardTitle}>Fare Preview &amp; Boarding</Text>
+            <Text style={styles.metaText}>
+              {originStopName} → {destStopName} (tap map stops or edit)
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setShowStopPicker((prev) => !prev)}
+            style={styles.editStopsBtn}
+          >
+            <Text style={styles.editStopsText}>
+              {showStopPicker ? "Hide Stops" : "Edit Stops"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {showStopPicker ? (
+          <View style={styles.stopPickerWrap}>
+            <Text style={styles.label}>Boarding Hub</Text>
+            <View style={styles.pillRow}>
+              {corridorStops.map((stop) => {
+                const active = stop.id === originStopId;
+                return (
+                  <TouchableOpacity
+                    key={`orig-${stop.id}`}
+                    onPress={() => setOriginStopId(stop.id)}
+                    style={[styles.stopChip, active && styles.stopChipActive]}
+                  >
+                    <Text style={[styles.stopChipText, active && styles.stopChipTextActive]}>
+                      {stop.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.label}>Destination Hub</Text>
+            <View style={styles.pillRow}>
+              {corridorStops.map((stop) => {
+                const active = stop.id === destinationStopId;
+                return (
+                  <TouchableOpacity
+                    key={`dest-${stop.id}`}
+                    onPress={() => setDestinationStopId(stop.id)}
+                    style={[styles.stopChip, active && styles.stopChipActive]}
+                  >
+                    <Text style={[styles.stopChipText, active && styles.stopChipTextActive]}>
+                      {stop.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        {fareEstimate ? (
+          <View style={styles.estimateRow} testID="fare-estimate-box">
+            <View>
+              <Text style={styles.estimateAmount}>
+                {formatRupees(fareEstimate.totalFarePaise)}
+              </Text>
+              <Text style={styles.metaText}>
+                {fareEstimate.stopsTraveled} stop(s) · {formatRupees(fareEstimate.unitFarePaise)} ×{" "}
+                {fareEstimate.passengerCount} rider(s)
+              </Text>
+            </View>
+            {onPressScanQr ? (
+              <TouchableOpacity
+                testID="explore-scan-cta"
+                onPress={onPressScanQr}
+                style={styles.boardCtaBtn}
+              >
+                <Text style={styles.boardCtaText}>Scan QR to Board</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.rowBetween}>
           <Text style={styles.cardTitle}>Approaching Matadors</Text>
           <Text style={styles.metaText}>
             {feedMode === "OFFLINE" ? "Offline Cache" : feedMode === "WS" ? "Live WS" : "Polling"}
           </Text>
         </View>
-        {arrivals.length === 0 ? (
+        {sortedArrivals.length === 0 ? (
           <Text style={styles.emptyText}>
             No live Matadors reported on this corridor yet. You can still scan a conductor QR to board offline.
           </Text>
         ) : (
-          arrivals.map((matador) => {
+          sortedArrivals.map((matador, idx) => {
             const badgeStyle = getBadgeColors(matador.occupancyBadge);
             return (
               <View key={matador.vehicleId} style={styles.arrivalRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.vehicleTitle}>{matador.registrationNumber}</Text>
+                  <View style={styles.vehicleHeaderRow}>
+                    <Text style={styles.vehicleTitle}>{matador.registrationNumber}</Text>
+                    {idx === 0 ? (
+                      <View style={styles.nextBadge}>
+                        <Text style={styles.nextBadgeText}>Next · {matador.etaMinutes}m</Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text style={styles.metaText}>
-                    Next: {matador.nextStopName} · {matador.etaMinutes} min
+                    {matador.lastPassedStopName} → {matador.nextStopName} · {matador.etaMinutes} min
                     {matador.isEstimatedDeadReckoning ? " (Est.)" : ""}
                   </Text>
                 </View>
@@ -252,74 +411,6 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
             );
           })
         )}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Pre-Boarding Fare Estimator (Offline)</Text>
-        <Text style={styles.label}>Boarding Hub</Text>
-        <View style={styles.pillRow}>
-          {corridorStops.map((stop) => {
-            const active = stop.id === originStopId;
-            return (
-              <TouchableOpacity
-                key={`orig-${stop.id}`}
-                onPress={() => setOriginStopId(stop.id)}
-                style={[styles.stopChip, active && styles.stopChipActive]}
-              >
-                <Text style={[styles.stopChipText, active && styles.stopChipTextActive]}>
-                  {stop.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <Text style={styles.label}>Destination Hub</Text>
-        <View style={styles.pillRow}>
-          {corridorStops.map((stop) => {
-            const active = stop.id === destinationStopId;
-            return (
-              <TouchableOpacity
-                key={`dest-${stop.id}`}
-                onPress={() => setDestinationStopId(stop.id)}
-                style={[styles.stopChip, active && styles.stopChipActive]}
-              >
-                <Text style={[styles.stopChipText, active && styles.stopChipTextActive]}>
-                  {stop.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <Text style={styles.label}>Riders (Solo / Group 1–6)</Text>
-        <View style={styles.pillRow}>
-          {[1, 2, 3, 4, 5, 6].map((cnt) => (
-            <TouchableOpacity
-              key={`grp-${cnt}`}
-              onPress={() => onChangeGroupSize(cnt)}
-              style={[styles.countButton, groupSize === cnt && styles.countButtonActive]}
-            >
-              <Text
-                style={[styles.countButtonText, groupSize === cnt && styles.countButtonTextActive]}
-              >
-                {cnt}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {fareEstimate ? (
-          <View style={styles.estimateBox} testID="fare-estimate-box">
-            <Text style={styles.estimateAmount}>
-              {formatRupees(fareEstimate.totalFarePaise)}
-            </Text>
-            <Text style={styles.metaText}>
-              {fareEstimate.stopsTraveled} stop(s) · {formatRupees(fareEstimate.unitFarePaise)} ×{" "}
-              {fareEstimate.passengerCount} rider(s)
-            </Text>
-          </View>
-        ) : null}
       </View>
     </ScrollView>
   );
@@ -376,6 +467,38 @@ const styles = StyleSheet.create({
   stopChipActive: { backgroundColor: RIDER_THEME.colors.primarySoft },
   stopChipText: { fontSize: 12, color: RIDER_THEME.colors.text },
   stopChipTextActive: { fontWeight: "700", color: RIDER_THEME.colors.primaryDark },
+  editStopsBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RIDER_THEME.radius.sm,
+    backgroundColor: RIDER_THEME.colors.surfaceMuted,
+  },
+  editStopsText: { fontSize: 12, fontWeight: "700", color: RIDER_THEME.colors.primaryDark },
+  stopPickerWrap: { gap: 6, paddingTop: 4 },
+  estimateRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: RIDER_THEME.colors.primarySoft,
+    padding: 12,
+    borderRadius: RIDER_THEME.radius.sm,
+    gap: 8,
+  },
+  boardCtaBtn: {
+    backgroundColor: RIDER_THEME.colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RIDER_THEME.radius.sm,
+  },
+  boardCtaText: { color: RIDER_THEME.colors.white, fontSize: 13, fontWeight: "800" },
+  vehicleHeaderRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  nextBadge: {
+    backgroundColor: RIDER_THEME.colors.primarySoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RIDER_THEME.radius.pill,
+  },
+  nextBadgeText: { fontSize: 10, fontWeight: "800", color: RIDER_THEME.colors.primaryDark },
   countButton: {
     width: 40,
     height: 40,

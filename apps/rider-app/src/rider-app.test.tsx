@@ -503,10 +503,14 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
     expect(webview.getAttribute("data-has-leaflet")).toBe("true");
     expect(webview.getAttribute("data-has-osm")).toBe("true");
 
+    expect(screen.getByTestId("map-routes-legend").textContent).toContain("JNP-BKC");
+    expect(screen.getByTestId("map-routes-legend").textContent).toContain("TLT-JWL");
+    expect(screen.getByTestId("map-routes-legend").textContent).toContain("GDN-RWS");
+
     fireEvent.click(screen.getByTestId("map-engine-toggle"));
     const gmap = screen.getByTestId("corridor-google-map");
     expect(gmap.getAttribute("data-provider")).toBe("google");
-    expect(screen.getAllByTestId("google-map-polyline").length).toBe(2);
+    expect(screen.getAllByTestId("google-map-polyline").length).toBe(4);
     expect(screen.getByTestId(`google-stop-${firstStop.id}`)).toBeTruthy();
     expect(screen.getByTestId("google-vehicle-veh-gmap-1").textContent).toContain("8888");
   });

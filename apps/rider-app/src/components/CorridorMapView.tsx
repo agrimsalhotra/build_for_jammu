@@ -1,15 +1,19 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import type { Corridor, HubStop } from "@jammu/contracts";
+import { defaultGetCurrentPosition } from "../lib/locationResolver.js";
 import type { LiveMatadorArrival, OccupancyBadge } from "../lib/walletAndTrips.js";
 import { RIDER_THEME } from "../theme.js";
 
 export interface CorridorMapViewProps {
   corridor: Corridor | undefined;
+  allCorridors?: readonly Corridor[];
   stops: readonly HubStop[];
+  allStops?: readonly HubStop[];
   arrivals: readonly LiveMatadorArrival[];
+  nearbyArrivals?: readonly LiveMatadorArrival[];
   originStopId: string;
   destinationStopId: string;
   onSelectOriginStop: (stopId: string) => void;
@@ -22,7 +26,22 @@ interface ProjectedPoint {
   yPct: number;
 }
 
-const MAP_HEIGHT = 260;
+const MAP_HEIGHT = 280;
+
+const ROUTE_COLOR_PALETTE = [
+  "#1D4ED8", // Royal Blue (Janipur - Bikram Chowk)
+  "#059669", // Emerald Green (Talab Tillo - Jewel)
+  "#D97706", // Amber Orange (Gandhi Nagar - Railway Station)
+  "#7C3AED", // Violet
+  "#DC2626", // Crimson
+] as const;
+
+export function getRouteColor(corridorId: string, index: number): string {
+  if (corridorId === "corr-jnp-bkc") return ROUTE_COLOR_PALETTE[0];
+  if (corridorId === "corr-tt-jwl") return ROUTE_COLOR_PALETTE[1];
+  if (corridorId === "corr-gdn-rws") return ROUTE_COLOR_PALETTE[2];
+  return ROUTE_COLOR_PALETTE[index % ROUTE_COLOR_PALETTE.length]!;
+}
 
 function projectLatLon(
   lat: number,
@@ -72,14 +91,41 @@ function resolveVehicleLatLon(
 }
 
 export function buildLeafletMapHtml(params: {
-  stops: readonly HubStop[];
-  arrivals: readonly LiveMatadorArrival[];
+  corridors: readonly Corridor[];
+  selectedCorridorId: string | undefined;
+  allStops: readonly HubStop[];
+  selectedStops: readonly HubStop[];
+  vehicles: readonly LiveMatadorArrival[];
   originStopId: string;
   destinationStopId: string;
+  userLocation: { latitude: number; longitude: number } | null;
 }): string {
-  const { stops, arrivals, originStopId, destinationStopId } = params;
+  const {
+    corridors,
+    selectedCorridorId,
+    allStops,
+    selectedStops,
+    vehicles,
+    originStopId,
+    destinationStopId,
+    userLocation,
+  } = params;
 
-  const stopPayload = stops.map((s) => ({
+  const routesPayload = corridors.map((c, idx) => {
+    const cStops = allStops
+      .filter((s) => s.corridorId === c.id)
+      .sort((a, b) => a.sequenceOrder - b.sequenceOrder);
+    return {
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      color: getRouteColor(c.id, idx),
+      isSelected: c.id === selectedCorridorId,
+      coords: cStops.map((s) => [s.latitude, s.longitude]),
+    };
+  });
+
+  const stopPayload = selectedStops.map((s) => ({
     id: s.id,
     name: s.name,
     lat: s.latitude,
@@ -89,37 +135,43 @@ export function buildLeafletMapHtml(params: {
     isDest: s.id === destinationStopId,
   }));
 
-  const originOrder = stops.find((s) => s.id === originStopId)?.sequenceOrder ?? -1;
-  const destOrder = stops.find((s) => s.id === destinationStopId)?.sequenceOrder ?? -1;
+  const originOrder = selectedStops.find((s) => s.id === originStopId)?.sequenceOrder ?? -1;
+  const destOrder = selectedStops.find((s) => s.id === destinationStopId)?.sequenceOrder ?? -1;
   const minOrder = Math.min(originOrder, destOrder);
   const maxOrder = Math.max(originOrder, destOrder);
 
   const stretchCoords =
     originOrder >= 0 && destOrder >= 0
-      ? stops
+      ? selectedStops
           .filter((s) => s.sequenceOrder >= minOrder && s.sequenceOrder <= maxOrder)
           .map((s) => [s.latitude, s.longitude])
       : [];
 
-  const vehiclePayload = arrivals.map((v) => {
-    const pos = resolveVehicleLatLon(v, stops);
+  const vehiclePayload = vehicles.map((v) => {
+    const pos = resolveVehicleLatLon(v, allStops);
+    const routeIdx = corridors.findIndex((c) => c.id === v.corridorId);
     return {
       vehicleId: v.vehicleId,
       reg: v.registrationNumber,
       shortReg: v.registrationNumber.slice(-4),
+      corridorId: v.corridorId,
+      routeColor: getRouteColor(v.corridorId, Math.max(0, routeIdx)),
       lat: pos.latitude,
       lon: pos.longitude,
       badge: v.occupancyBadge,
       color: getVehicleBadgeColor(v.occupancyBadge),
       eta: v.etaMinutes,
+      nextStopName: v.nextStopName,
       estimated: Boolean(v.isEstimatedDeadReckoning),
     };
   });
 
   const dataJson = JSON.stringify({
+    routes: routesPayload,
     stops: stopPayload,
     stretchCoords,
     vehicles: vehiclePayload,
+    userLocation,
   });
 
   return `<!DOCTYPE html>
@@ -138,8 +190,11 @@ export function buildLeafletMapHtml(params: {
       padding: 3px 7px;
       border-radius: 12px;
       border: 2px solid #fff;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
       white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 3px;
     }
     .stop-label {
       font-size: 10px;
@@ -149,6 +204,14 @@ export function buildLeafletMapHtml(params: {
       border: 1px solid #cbd5e1;
       border-radius: 4px;
       padding: 1px 4px;
+    }
+    .user-pulse {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.28);
     }
   </style>
 </head>
@@ -162,23 +225,30 @@ export function buildLeafletMapHtml(params: {
       maxZoom: 19
     }).addTo(map);
 
-    const routeCoords = DATA.stops.map(s => [s.lat, s.lon]);
-    if (routeCoords.length > 1) {
-      L.polyline(routeCoords, { color: "#64748b", weight: 4, opacity: 0.75 }).addTo(map);
-      map.fitBounds(routeCoords, { padding: [28, 28] });
-    } else {
-      map.setView([32.7266, 74.8570], 13);
-    }
+    const allBounds = [];
+
+    // Draw all Jammu Matador routes in distinct colors
+    DATA.routes.forEach(r => {
+      if (r.coords.length > 1) {
+        L.polyline(r.coords, {
+          color: r.color,
+          weight: r.isSelected ? 5 : 4,
+          opacity: r.isSelected ? 0.92 : 0.65,
+          dashArray: r.isSelected ? undefined : "6, 4"
+        }).addTo(map).bindPopup("<b>" + r.code + "</b> · " + r.name);
+        r.coords.forEach(c => allBounds.push(c));
+      }
+    });
 
     if (DATA.stretchCoords.length > 1) {
-      L.polyline(DATA.stretchCoords, { color: "#1d4ed8", weight: 6, opacity: 0.95 }).addTo(map);
+      L.polyline(DATA.stretchCoords, { color: "#0f172a", weight: 7, opacity: 0.45 }).addTo(map);
     }
 
     DATA.stops.forEach(s => {
       const fill = s.isOrigin ? "#1d4ed8" : s.isDest ? "#7c3aed" : "#ffffff";
       const stroke = s.isOrigin ? "#1d4ed8" : s.isDest ? "#7c3aed" : "#0f172a";
       const marker = L.circleMarker([s.lat, s.lon], {
-        radius: s.isOrigin || s.isDest ? 8 : 6,
+        radius: s.isOrigin || s.isDest ? 8 : 5,
         color: stroke,
         weight: 3,
         fillColor: fill,
@@ -192,16 +262,38 @@ export function buildLeafletMapHtml(params: {
       });
     });
 
+    // Nearby & live Matadors across routes
     DATA.vehicles.forEach(v => {
       const icon = L.divIcon({
         className: "",
-        html: '<div class="matador-pin" style="background:' + v.color + ';' + (v.estimated ? 'border-style:dashed;' : '') + '">' + v.shortReg + '</div>',
-        iconSize: [44, 22],
-        iconAnchor: [22, 11]
+        html: '<div class="matador-pin" style="background:' + v.color + ';border-color:' + v.routeColor + ';' + (v.estimated ? 'border-style:dashed;' : '') + '">🚌 ' + v.shortReg + '</div>',
+        iconSize: [58, 24],
+        iconAnchor: [29, 12]
       });
       L.marker([v.lat, v.lon], { icon }).addTo(map)
-        .bindPopup("<b>" + v.reg + "</b><br/>" + v.badge + " · " + v.eta + " min");
+        .bindPopup("<b>" + v.reg + "</b><br/>" + v.badge + " · Next: " + v.nextStopName + " (" + v.eta + " min)");
+      allBounds.push([v.lat, v.lon]);
     });
+
+    // User's current location marker
+    if (DATA.userLocation) {
+      const uIcon = L.divIcon({
+        className: "",
+        html: '<div class="user-pulse"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+      L.marker([DATA.userLocation.latitude, DATA.userLocation.longitude], { icon: uIcon })
+        .addTo(map)
+        .bindTooltip("You are here", { permanent: true, direction: "bottom", offset: [0, 10], className: "stop-label" });
+      allBounds.push([DATA.userLocation.latitude, DATA.userLocation.longitude]);
+    }
+
+    if (allBounds.length > 1) {
+      map.fitBounds(allBounds, { padding: [26, 26] });
+    } else {
+      map.setView([32.7266, 74.8570], 13);
+    }
   </script>
 </body>
 </html>`;
@@ -209,8 +301,11 @@ export function buildLeafletMapHtml(params: {
 
 export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
   corridor,
+  allCorridors,
   stops,
+  allStops,
   arrivals,
+  nearbyArrivals,
   originStopId,
   destinationStopId,
   onSelectOriginStop,
@@ -219,10 +314,61 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
 }) => {
   const [tapTarget, setTapTarget] = useState<"ORIGIN" | "DEST">("ORIGIN");
   const [mapEngine, setMapEngine] = useState<"OSM" | "GOOGLE">("OSM");
+  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(
+    null,
+  );
 
-  const routeCoordinates = useMemo(
-    () => stops.map((s) => ({ latitude: s.latitude, longitude: s.longitude })),
-    [stops],
+  useEffect(() => {
+    let active = true;
+    void defaultGetCurrentPosition(1500).then((coords) => {
+      if (!active) return;
+      if (coords) {
+        setUserLocation(coords);
+      } else if (stops[0]) {
+        // Fallback to Jammu hub vicinity when browser geolocation is unavailable/blocked
+        setUserLocation({
+          latitude: stops[0].latitude + 0.0012,
+          longitude: stops[0].longitude - 0.001,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [stops]);
+
+  const effectiveCorridors = useMemo(
+    () => (allCorridors && allCorridors.length > 0 ? allCorridors : corridor ? [corridor] : []),
+    [allCorridors, corridor],
+  );
+  const effectiveAllStops = useMemo(
+    () => (allStops && allStops.length > 0 ? allStops : stops),
+    [allStops, stops],
+  );
+
+  const combinedVehicles = useMemo(() => {
+    const byId = new Map<string, LiveMatadorArrival>();
+    for (const v of nearbyArrivals ?? []) {
+      byId.set(v.vehicleId, v);
+    }
+    for (const v of arrivals) {
+      byId.set(v.vehicleId, v);
+    }
+    return Array.from(byId.values());
+  }, [arrivals, nearbyArrivals]);
+
+  const routePolylines = useMemo(
+    () =>
+      effectiveCorridors.map((c, idx) => ({
+        corridor: c,
+        color: getRouteColor(c.id, idx),
+        isSelected: c.id === corridor?.id,
+        coordinates: effectiveAllStops
+          .filter((s) => s.corridorId === c.id)
+          .sort((a, b) => a.sequenceOrder - b.sequenceOrder)
+          .map((s) => ({ latitude: s.latitude, longitude: s.longitude })),
+      })),
+    [effectiveCorridors, effectiveAllStops, corridor?.id],
   );
 
   const stretchCoordinates = useMemo(() => {
@@ -237,19 +383,20 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
   }, [stops, originStopId, destinationStopId]);
 
   const mapRegion = useMemo(() => {
-    if (stops.length === 0) {
+    const pts = effectiveAllStops.length > 0 ? effectiveAllStops : stops;
+    if (pts.length === 0) {
       return {
         latitude: 32.7266,
         longitude: 74.857,
-        latitudeDelta: 0.04,
-        longitudeDelta: 0.04,
+        latitudeDelta: 0.05,
+        longitudeDelta: 0.05,
       };
     }
     let minLat = Infinity;
     let maxLat = -Infinity;
     let minLon = Infinity;
     let maxLon = -Infinity;
-    for (const s of stops) {
+    for (const s of pts) {
       if (s.latitude < minLat) minLat = s.latitude;
       if (s.latitude > maxLat) maxLat = s.latitude;
       if (s.longitude < minLon) minLon = s.longitude;
@@ -258,20 +405,33 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
     return {
       latitude: (minLat + maxLat) / 2,
       longitude: (minLon + maxLon) / 2,
-      latitudeDelta: Math.max((maxLat - minLat) * 1.45, 0.015),
-      longitudeDelta: Math.max((maxLon - minLon) * 1.45, 0.015),
+      latitudeDelta: Math.max((maxLat - minLat) * 1.35, 0.02),
+      longitudeDelta: Math.max((maxLon - minLon) * 1.35, 0.02),
     };
-  }, [stops]);
+  }, [effectiveAllStops, stops]);
 
   const leafletHtml = useMemo(
     () =>
       buildLeafletMapHtml({
-        stops,
-        arrivals,
+        corridors: effectiveCorridors,
+        selectedCorridorId: corridor?.id,
+        allStops: effectiveAllStops,
+        selectedStops: stops,
+        vehicles: combinedVehicles,
         originStopId,
         destinationStopId,
+        userLocation,
       }),
-    [stops, arrivals, originStopId, destinationStopId],
+    [
+      effectiveCorridors,
+      corridor?.id,
+      effectiveAllStops,
+      stops,
+      combinedVehicles,
+      originStopId,
+      destinationStopId,
+      userLocation,
+    ],
   );
 
   const handleStopTap = (stopId: string) => {
@@ -366,8 +526,8 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
       });
     }
 
-    const vPts = arrivals.map((vehicle) => {
-      const pos = resolveVehicleLatLon(vehicle, stops);
+    const vPts = combinedVehicles.map((vehicle) => {
+      const pos = resolveVehicleLatLon(vehicle, effectiveAllStops);
       return {
         vehicle,
         point: projectLatLon(pos.latitude, pos.longitude, computedBounds),
@@ -380,33 +540,33 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
       segments: segs,
       vehiclePoints: vPts,
     };
-  }, [stops, arrivals, originStopId, destinationStopId]);
+  }, [stops, combinedVehicles, effectiveAllStops, originStopId, destinationStopId]);
 
   return (
     <View style={styles.card} testID="corridor-map-card">
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>
-            Corridor Map · {corridor?.code ?? "Jammu"}
+            Jammu Matador Map · {effectiveCorridors.length} Routes
           </Text>
           <Text style={styles.subtitle}>
             {!isOnline
               ? "Offline Route Map (Cached)"
-              : mapEngine === "GOOGLE"
-                ? "Google Maps · Live Path & Matadors"
-                : "OpenStreetMap · Live Path & Matadors"}{" "}
-            · {arrivals.length} Matador{arrivals.length === 1 ? "" : "s"}
+              : mapEngine === "OSM"
+                ? "OpenStreetMap · All Routes & Nearby Matadors"
+                : "Google Maps · All Routes & Nearby Matadors"}{" "}
+            · {combinedVehicles.length} Nearby
           </Text>
         </View>
         <View style={styles.modeToggle}>
           {isOnline ? (
             <TouchableOpacity
               testID="map-engine-toggle"
-              onPress={() => setMapEngine((e) => (e === "GOOGLE" ? "OSM" : "GOOGLE"))}
+              onPress={() => setMapEngine((e) => (e === "OSM" ? "GOOGLE" : "OSM"))}
               style={styles.modeBtn}
             >
               <Text style={styles.modeBtnText}>
-                {mapEngine === "GOOGLE" ? "OSM" : "Google"}
+                {mapEngine === "OSM" ? "Google" : "OSM"}
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -439,18 +599,21 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
             region={mapRegion}
             style={styles.webView}
           >
-            {routeCoordinates.length > 1 ? (
-              <Polyline
-                coordinates={routeCoordinates}
-                strokeColor="#64748B"
-                strokeWidth={4}
-              />
-            ) : null}
+            {routePolylines.map((rp) =>
+              rp.coordinates.length > 1 ? (
+                <Polyline
+                  key={rp.corridor.id}
+                  coordinates={rp.coordinates}
+                  strokeColor={rp.color}
+                  strokeWidth={rp.isSelected ? 5 : 3}
+                />
+              ) : null,
+            )}
             {stretchCoordinates.length > 1 ? (
               <Polyline
                 coordinates={stretchCoordinates}
-                strokeColor={RIDER_THEME.colors.primary}
-                strokeWidth={6}
+                strokeColor="#0F172A"
+                strokeWidth={7}
               />
             ) : null}
 
@@ -476,8 +639,17 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
               );
             })}
 
-            {arrivals.map((vehicle) => {
-              const pos = resolveVehicleLatLon(vehicle, stops);
+            {userLocation ? (
+              <Marker
+                testID="google-user-location"
+                coordinate={userLocation}
+                title="You are here"
+                pinColor="#2563EB"
+              />
+            ) : null}
+
+            {combinedVehicles.map((vehicle) => {
+              const pos = resolveVehicleLatLon(vehicle, effectiveAllStops);
               const bg = getVehicleBadgeColor(vehicle.occupancyBadge);
               return (
                 <Marker
@@ -604,26 +776,23 @@ export const CorridorMapView: React.FC<CorridorMapViewProps> = ({
         </View>
       )}
 
-      <View style={styles.legendRow}>
+      {/* Color-coded Routes & Live Legend */}
+      <View style={styles.legendRow} testID="map-routes-legend">
+        {effectiveCorridors.map((c, idx) => (
+          <View key={c.id} style={styles.legendItem}>
+            <View
+              style={[styles.legendLine, { backgroundColor: getRouteColor(c.id, idx) }]}
+            />
+            <Text style={styles.legendText}>{c.code}</Text>
+          </View>
+        ))}
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: RIDER_THEME.colors.primary }]} />
-          <Text style={styles.legendText}>Start</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: "#7C3AED" }]} />
-          <Text style={styles.legendText}>End</Text>
+          <View style={[styles.legendDot, { backgroundColor: "#2563EB" }]} />
+          <Text style={styles.legendText}>You</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: RIDER_THEME.colors.success }]} />
-          <Text style={styles.legendText}>Seats</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: RIDER_THEME.colors.warning }]} />
-          <Text style={styles.legendText}>Standing</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: RIDER_THEME.colors.danger }]} />
-          <Text style={styles.legendText}>Packed</Text>
+          <Text style={styles.legendText}>Matador</Text>
         </View>
       </View>
     </View>
@@ -796,6 +965,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+  },
+  legendLine: {
+    width: 14,
+    height: 4,
+    borderRadius: 2,
   },
   legendDot: {
     width: 8,

@@ -15,6 +15,7 @@ import {
   submitTripDispute,
   topUpWallet,
   type ActiveTrip,
+  type LiveMatadorArrival,
   type TripHistoryItem,
 } from "./lib/walletAndTrips.js";
 import { RIDER_THEME } from "./theme.js";
@@ -30,6 +31,7 @@ export interface RiderAppProps {
   syncAdapter?: RiderSyncAdapter;
   initialAvailablePaise?: number;
   initialTrips?: TripHistoryItem[];
+  initialArrivals?: LiveMatadorArrival[];
 }
 
 function generateUuidV4(): string {
@@ -48,6 +50,7 @@ export const App: React.FC<RiderAppProps> = ({
   syncAdapter: providedAdapter,
   initialAvailablePaise = 15000,
   initialTrips = [],
+  initialArrivals = [],
 }) => {
   const adapter = useMemo(
     () => providedAdapter ?? new RiderSyncAdapter(new ExpoSqliteSyncStorage()),
@@ -271,7 +274,7 @@ export const App: React.FC<RiderAppProps> = ({
             ]}
           >
             <Text style={styles.topScanHeroText}>
-              {activeTrip ? "📷  Scan QR to Tap Out" : "📷  Scan Matador QR"}
+              {activeTrip ? "Scan QR to Tap Out" : "Scan Matador QR"}
             </Text>
             <Text style={styles.topScanHeroSub}>
               {activeTrip
@@ -347,6 +350,7 @@ export const App: React.FC<RiderAppProps> = ({
               groupSize={groupSize}
               onChangeGroupSize={setGroupSize}
               isOnline={adapter.getOnline()}
+              initialArrivals={initialArrivals}
               onPressScanQr={() => setActiveTab("SCAN")}
             />
           ) : null}
