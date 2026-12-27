@@ -508,6 +508,22 @@ export const App: React.FC<RiderAppProps> = ({
             );
           })}
         </View>
+
+        <View style={styles.crewFooterBar}>
+          <Text style={styles.crewFooterLabel}>Conductor or Driver?</Text>
+          <TouchableOpacity
+            testID="crew-app-link"
+            accessibilityRole="link"
+            onPress={() => {
+              if (typeof globalThis !== "undefined" && "open" in globalThis && typeof globalThis.open === "function") {
+                globalThis.open("https://jammu-crew-app.vercel.app", "_blank", "noopener,noreferrer");
+              }
+            }}
+            style={styles.crewFooterBtn}
+          >
+            <Text style={styles.crewFooterBtnText}>Open Crew App ↗</Text>
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
     </SyncProvider>
   );
@@ -688,6 +704,30 @@ const styles = StyleSheet.create({
   },
   bottomTabLabelActive: {
     color: RIDER_THEME.colors.white,
+  },
+  crewFooterBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: RIDER_THEME.colors.primary,
+  },
+  crewFooterLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "rgba(255,255,255,0.8)",
+  },
+  crewFooterBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RIDER_THEME.radius.pill,
+    backgroundColor: RIDER_THEME.colors.accent,
+  },
+  crewFooterBtnText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: RIDER_THEME.colors.primary,
   },
 });
 
