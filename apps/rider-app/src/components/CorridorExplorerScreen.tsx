@@ -399,7 +399,7 @@ export const CorridorExplorerScreen: React.FC<CorridorExplorerProps> = ({
                 style={[styles.rideCard, idx === 0 && styles.rideCardSelected]}
               >
                 <View style={styles.rideIconBox}>
-                  <Text style={styles.rideIconEmoji}>🚌</Text>
+                  <Text style={styles.rideIconCode}>MAT</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.vehicleHeaderRow}>
@@ -541,18 +541,21 @@ const styles = StyleSheet.create({
   rideCardSelected: {
     borderWidth: 2,
     borderColor: RIDER_THEME.colors.primary,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: RIDER_THEME.colors.primarySoft,
   },
   rideIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: RIDER_THEME.colors.primarySoft,
+    width: 42,
+    height: 42,
+    borderRadius: 11,
+    backgroundColor: RIDER_THEME.colors.text,
     alignItems: "center",
     justifyContent: "center",
   },
-  rideIconEmoji: {
-    fontSize: 20,
+  rideIconCode: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: RIDER_THEME.colors.white,
+    fontFamily: RIDER_THEME.fonts.mono,
   },
   rideFareCol: {
     alignItems: "flex-end",

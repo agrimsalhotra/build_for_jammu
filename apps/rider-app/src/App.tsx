@@ -273,14 +273,21 @@ export const App: React.FC<RiderAppProps> = ({
               activeTab === "SCAN" && styles.topScanHeroBtnActive,
             ]}
           >
-            <Text style={styles.topScanHeroText}>
-              {activeTrip ? "Scan QR to Tap Out" : "Scan Matador QR"}
-            </Text>
-            <Text style={styles.topScanHeroSub}>
-              {activeTrip
-                ? `Onboard ${activeTrip.registrationNumber} · Auto-calculate exit fare`
-                : "Auto-detect route & select riders"}
-            </Text>
+            <View style={styles.scanBtnInner}>
+              <View style={styles.qrIconBox}>
+                <Text style={styles.qrIconText}>QR</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.topScanHeroText}>
+                  {activeTrip ? "Scan QR to Tap Out" : "Scan Matador QR"}
+                </Text>
+                <Text style={styles.topScanHeroSub}>
+                  {activeTrip
+                    ? `Onboard ${activeTrip.registrationNumber} · Auto-calculate exit fare`
+                    : "Auto-detect route & select riders"}
+                </Text>
+              </View>
+            </View>
           </TouchableOpacity>
 
           <View style={styles.secondaryTabRow}>
@@ -417,13 +424,33 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   topScanHeroBtn: {
-    minHeight: 60,
+    minHeight: 62,
     borderRadius: RIDER_THEME.radius.md,
     backgroundColor: RIDER_THEME.colors.primary,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  scanBtnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  qrIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.45)",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  },
+  qrIconText: {
+    color: RIDER_THEME.colors.white,
+    fontSize: 13,
+    fontWeight: "800",
+    fontFamily: RIDER_THEME.fonts.mono,
   },
   topScanHeroBtnActive: {
     backgroundColor: RIDER_THEME.colors.primaryDark,

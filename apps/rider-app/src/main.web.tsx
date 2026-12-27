@@ -17,11 +17,11 @@ if (rootEl) {
       <div
         style={{
           minHeight: "100vh",
-          backgroundColor: "#E2E8F0",
+          backgroundColor: "#E7E2D8",
           display: "flex",
           justifyContent: "center",
           padding: "16px 8px",
-          fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+          fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
         }}
       >
         <div
@@ -30,8 +30,8 @@ if (rootEl) {
             maxWidth: 430,
             borderRadius: 24,
             overflow: "hidden",
-            boxShadow: "0 20px 50px rgba(15, 23, 42, 0.2)",
-            backgroundColor: "#F8FAFC",
+            boxShadow: "0 20px 50px rgba(28, 25, 23, 0.16)",
+            backgroundColor: "#F6F3EC",
           }}
         >
           <App

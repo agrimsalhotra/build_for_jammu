@@ -29,11 +29,11 @@ interface ProjectedPoint {
 const MAP_HEIGHT = 320;
 
 const ROUTE_COLOR_PALETTE = [
-  "#1D4ED8", // Royal Blue (Janipur - Bikram Chowk)
-  "#059669", // Emerald Green (Talab Tillo - Jewel)
-  "#D97706", // Amber Orange (Gandhi Nagar - Railway Station)
-  "#7C3AED", // Violet
-  "#DC2626", // Crimson
+  "#C2410C", // Terracotta (Janipur - Bikram Chowk)
+  "#0F766E", // Tawi Teal (Talab Tillo - Jewel)
+  "#4338CA", // Deep Indigo (Gandhi Nagar - Railway Station)
+  "#B45309", // Marigold
+  "#15803D", // Pine
 ] as const;
 
 export function getRouteColor(corridorId: string, index: number): string {
@@ -266,7 +266,7 @@ export function buildLeafletMapHtml(params: {
     DATA.vehicles.forEach(v => {
       const icon = L.divIcon({
         className: "",
-        html: '<div class="matador-pin" style="background:' + v.color + ';border-color:' + v.routeColor + ';' + (v.estimated ? 'border-style:dashed;' : '') + '">🚌 ' + v.shortReg + '</div>',
+        html: '<div class="matador-pin" style="background:' + v.color + ';border-color:' + v.routeColor + ';' + (v.estimated ? 'border-style:dashed;' : '') + '">' + v.shortReg + '</div>',
         iconSize: [58, 24],
         iconAnchor: [29, 12]
       });
