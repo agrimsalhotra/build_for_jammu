@@ -8,6 +8,7 @@ import {
 } from "@jammu/offline-sync";
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { CashAndHeadcountLogger } from "./components/CashAndHeadcountLogger.js";
 import { CrowdLevelToggle } from "./components/CrowdLevelToggle.js";
 import { OfflineQueueBanner } from "./components/OfflineQueueBanner.js";
@@ -190,39 +191,75 @@ export function CrewApp({
     setOnboardCount((prev) => Math.max(0, prev + delta));
   };
 
+  const fallbackSub = activeShift
+    ? `${activeShift.shift.vehicleId} · Shift Active`
+    : "Crew Cockpit";
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.topBar}>
-          <View style={styles.brandRow}>
-            <View style={styles.logoBadge}>
-              <Text style={styles.logoBadgeText}>JM</Text>
+      <View style={styles.header}>
+        <View style={styles.brandRow}>
+          <View style={styles.logoBadge} testID="crew-logo-badge">
+            <Svg width={17} height={17} viewBox="0 0 24 24">
+              <Path
+                d="M12 2.2L13.8 6.4L16.2 5.4L15.4 8.6L19.8 7.5L18.4 10.6L21.4 11.6L17.6 13.8L19.2 15.8L15.2 15.8L14.4 17.6L12.6 16.9V21.8H11.4V16.9L9.6 17.6L8.8 15.8H4.8L6.4 13.8L2.6 11.6L5.6 10.6L4.2 7.5L8.6 8.6L7.8 5.4L10.2 6.4L12 2.2Z"
+                fill="#FFFFFF"
+              />
+            </Svg>
+          </View>
+          <View>
+            <Text style={styles.brandTitle}>Jammu Matador</Text>
+            <Text style={styles.brandSub}>{fallbackSub}</Text>
+          </View>
+        </View>
+        {activeShift ? (
+          <View style={styles.kpiRow} testID="crew-header-kpis">
+            <View style={styles.kpiPill}>
+              <Text style={styles.kpiLabel}>ONBOARD</Text>
+              <Text style={styles.kpiValue}>{onboardCount}</Text>
             </View>
-            <View>
-              <Text style={styles.brandTitle}>Jammu Matador Crew</Text>
-              <Text style={styles.brandSub}>
-                {activeShift
-                  ? `${activeShift.shift.vehicleId} · Shift Active`
-                  : "Conductor & Driver Cockpit"}
-              </Text>
+            <View style={[styles.kpiPill, styles.kpiPillCash]}>
+              <Text style={styles.kpiLabel}>CASH</Text>
+              <Text style={styles.kpiValue}>₹{Math.round(cashTodayPaise / 100)}</Text>
             </View>
           </View>
-          {activeShift ? (
-            <View style={styles.kpiRow} testID="crew-header-kpis">
-              <View style={styles.kpiPill}>
-                <Text style={styles.kpiLabel}>ONBOARD</Text>
-                <Text style={styles.kpiValue}>{onboardCount}</Text>
+        ) : (
+          <View style={styles.statusChip}>
+            <Text style={styles.statusChipText}>
+              {syncStatus.isOnline ? "Online" : "Offline"}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {activeShift ? (
+        <View style={styles.topActionWrap} testID="crew-mode-bar">
+          <Pressable
+            testID="crew-hero-qr-btn"
+            accessibilityRole="button"
+            onPress={() => setCockpitMode(cockpitMode === "QR" ? "ALL" : "QR")}
+            style={({ pressed }) => [
+              styles.topHeroBtn,
+              cockpitMode === "QR" && styles.topHeroBtnActive,
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <View style={styles.heroBtnInner}>
+              <View style={styles.heroIconBox}>
+                <Text style={styles.heroIconText}>QR</Text>
               </View>
-              <View style={[styles.kpiPill, styles.kpiPillCash]}>
-                <Text style={styles.kpiLabel}>CASH</Text>
-                <Text style={styles.kpiValue}>₹{Math.round(cashTodayPaise / 100)}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.topHeroText}>
+                  {cockpitMode === "QR" ? "Showing Rotating QR Pass" : "Open Rotating QR Pass"}
+                </Text>
+                <Text style={styles.topHeroSub}>
+                  Auto-rotates every 20s · Works offline
+                </Text>
               </View>
             </View>
-          ) : null}
-        </View>
+          </Pressable>
 
-        {activeShift ? (
-          <View style={styles.modeBar} testID="crew-mode-bar">
+          <View style={styles.secondaryTabRow}>
             {(
               [
                 { id: "ALL", label: "Cockpit" },
@@ -238,17 +275,19 @@ export function CrewApp({
                   testID={`crew-mode-${mode.id.toLowerCase()}`}
                   accessibilityRole="button"
                   onPress={() => setCockpitMode(mode.id)}
-                  style={[styles.modePill, active && styles.modePillActive]}
+                  style={[styles.tabBtn, active && styles.tabBtnActive]}
                 >
-                  <Text style={[styles.modePillText, active && styles.modePillTextActive]}>
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>
                     {mode.label}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
-        ) : null}
+        </View>
+      ) : null}
 
+      <ScrollView style={styles.body} contentContainerStyle={styles.scrollContent}>
         <OfflineQueueBanner
           isOnline={syncStatus.isOnline}
           pendingCount={syncStatus.pendingCount}
@@ -297,6 +336,46 @@ export function CrewApp({
           />
         ) : null}
       </ScrollView>
+
+      {activeShift ? (
+        <View style={styles.bottomTabBar} testID="crew-bottom-tab-bar">
+          {(
+            [
+              { id: "ALL", label: "Cockpit", code: "ALL" },
+              { id: "QR", label: "QR Pass", code: "QR" },
+              { id: "CASH", label: "Cash Log", code: "₹" },
+            ] as const
+          ).map((tab) => {
+            const active = cockpitMode === tab.id;
+            return (
+              <Pressable
+                key={`bottom-${tab.id}`}
+                testID={`crew-bottom-tab-${tab.id.toLowerCase()}`}
+                accessibilityRole="button"
+                onPress={() => setCockpitMode(tab.id)}
+                style={[styles.bottomTabBtn, active && styles.bottomTabBtnActive]}
+              >
+                <Text
+                  style={[
+                    styles.bottomTabCode,
+                    active && styles.bottomTabCodeActive,
+                  ]}
+                >
+                  {tab.code}
+                </Text>
+                <Text
+                  style={[
+                    styles.bottomTabLabel,
+                    active && styles.bottomTabLabelActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -308,51 +387,57 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: THEME.colors.background,
   },
-  scrollContent: {
-    padding: 14,
-    gap: 14,
-    paddingBottom: 32,
-  },
-  topBar: {
+  header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 6,
     backgroundColor: THEME.colors.surface,
-    padding: 12,
-    borderRadius: THEME.radius,
-    borderWidth: THEME.borderWidth,
-    borderColor: THEME.colors.border,
-    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.border,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     flex: 1,
   },
   logoBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    backgroundColor: THEME.colors.primary,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: THEME.colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   logoBadgeText: {
-    color: THEME.colors.primaryText,
-    fontSize: 12,
+    color: THEME.colors.ink,
+    fontSize: 13,
     fontWeight: "800",
-    fontFamily: THEME.fonts.mono,
   },
   brandTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "800",
-    color: THEME.colors.ink,
+    color: "#E5A800",
   },
   brandSub: {
+    fontSize: 10,
+    color: THEME.colors.inkMuted,
+  },
+  statusChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: THEME.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+  },
+  statusChipText: {
     fontSize: 11,
     fontWeight: "700",
-    color: THEME.colors.inkMuted,
+    color: THEME.colors.ink,
   },
   kpiRow: {
     flexDirection: "row",
@@ -360,10 +445,12 @@ const styles = StyleSheet.create({
   },
   kpiPill: {
     backgroundColor: THEME.colors.surfaceAlt,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 999,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 4,
   },
   kpiPillCash: {
     backgroundColor: THEME.colors.successBg,
@@ -374,36 +461,130 @@ const styles = StyleSheet.create({
     color: THEME.colors.inkMuted,
   },
   kpiValue: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
     color: THEME.colors.ink,
     fontFamily: THEME.fonts.mono,
   },
-  modeBar: {
+  topActionWrap: {
+    backgroundColor: THEME.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.border,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  topHeroBtn: {
+    minHeight: 62,
+    borderRadius: 14,
+    backgroundColor: THEME.colors.accent,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  topHeroBtnActive: {
+    backgroundColor: "#E5B522",
+  },
+  heroBtnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  heroIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: "rgba(28,28,28,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(28,28,28,0.22)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroIconText: {
+    color: THEME.colors.ink,
+    fontSize: 13,
+    fontWeight: "800",
+    fontFamily: THEME.fonts.mono,
+  },
+  topHeroText: {
+    color: THEME.colors.ink,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  topHeroSub: {
+    color: "rgba(28,28,28,0.78)",
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  secondaryTabRow: {
     flexDirection: "row",
     gap: 8,
   },
-  modePill: {
+  tabBtn: {
     flex: 1,
-    minHeight: 44,
+    paddingVertical: 9,
     borderRadius: 10,
+    alignItems: "center",
+    backgroundColor: THEME.colors.surfaceMuted,
+  },
+  tabBtnActive: {
+    backgroundColor: THEME.colors.surfaceAlt,
+  },
+  tabText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: THEME.colors.inkMuted,
+  },
+  tabTextActive: {
+    color: THEME.colors.primaryDark,
+  },
+  body: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 14,
+    gap: 14,
+    paddingBottom: 24,
+  },
+  bottomTabBar: {
+    flexDirection: "row",
     backgroundColor: THEME.colors.surface,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
+    borderTopWidth: 1,
+    borderTopColor: THEME.colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  bottomTabBtn: {
+    flex: 1,
+    minHeight: 50,
+    borderRadius: 14,
+    backgroundColor: THEME.colors.background,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 6,
+    paddingVertical: 6,
+    gap: 2,
   },
-  modePillActive: {
-    backgroundColor: THEME.colors.ink,
-    borderColor: THEME.colors.ink,
+  bottomTabBtnActive: {
+    backgroundColor: THEME.colors.accent,
   },
-  modePillText: {
-    fontSize: 13,
+  bottomTabCode: {
+    fontSize: 10,
     fontWeight: "800",
+    color: THEME.colors.inkMuted,
+    letterSpacing: 0.6,
+  },
+  bottomTabCodeActive: {
     color: THEME.colors.ink,
   },
-  modePillTextActive: {
-    color: "#FFFFFF",
+  bottomTabLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: THEME.colors.ink,
+  },
+  bottomTabLabelActive: {
+    color: THEME.colors.ink,
   },
 });

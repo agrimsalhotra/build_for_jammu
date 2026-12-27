@@ -14,6 +14,7 @@ import { InMemorySyncStorage, RiderSyncAdapter } from "./lib/syncAdapter.js";
 import { QrScannerFlow } from "./components/QrScannerFlow.js";
 import { TripHistoryScreen } from "./components/TripHistoryScreen.js";
 import { CorridorExplorerScreen } from "./components/CorridorExplorerScreen.js";
+import { App } from "./App.js";
 import { SEED_CORRIDORS } from "@jammu/contracts/fixtures";
 import { simulateBarcodeScan } from "./test/expo-camera-shim.js";
 
@@ -277,7 +278,7 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
       />,
     );
 
-    fireEvent.click(screen.getByTestId("scan-qr-action-btn"));
+    expect(screen.queryByTestId("scan-qr-action-btn")).toBeNull();
     simulateBarcodeScan(rawQrData);
 
     await waitFor(() => {
@@ -367,7 +368,7 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
       />,
     );
 
-    fireEvent.click(screen.getByTestId("scan-qr-action-btn"));
+    expect(screen.queryByTestId("scan-qr-action-btn")).toBeNull();
     simulateBarcodeScan(rawQrData);
 
     await waitFor(() => {
@@ -513,5 +514,47 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
     expect(screen.getAllByTestId("google-map-polyline").length).toBe(4);
     expect(screen.getByTestId(`google-stop-${firstStop.id}`)).toBeTruthy();
     expect(screen.getByTestId("google-vehicle-veh-gmap-1").textContent).toContain("8888");
+  });
+
+  it("supports back button navigation between pages and OTP login on user profile", () => {
+    const adapter = new RiderSyncAdapter(new InMemorySyncStorage());
+    adapter.setOnline(false);
+
+    render(<App syncAdapter={adapter} />);
+
+    // Back button hidden on initial page
+    expect(screen.queryByTestId("header-back-btn")).toBeNull();
+
+    // Navigate to Trips -> Profile -> use Back button to return
+    fireEvent.click(screen.getByTestId("top-tab-trips"));
+    expect(screen.getByTestId("header-back-btn")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("header-profile-btn"));
+    expect(screen.getByTestId("profile-login-card")).toBeTruthy();
+
+    // Enter mobile number and request OTP
+    fireEvent.change(screen.getByTestId("profile-name-input"), {
+      target: { value: "Aarav Sharma" },
+    });
+    fireEvent.change(screen.getByTestId("profile-phone-input"), {
+      target: { value: "9876543210" },
+    });
+    fireEvent.click(screen.getByTestId("send-otp-btn"));
+    expect(screen.getByTestId("otp-prompt-box")).toBeTruthy();
+
+    // Verify OTP and log in
+    fireEvent.change(screen.getByTestId("profile-otp-input"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByTestId("verify-otp-btn"));
+    expect(screen.getByTestId("profile-logged-in-card")).toBeTruthy();
+    expect(screen.getByTestId("profile-name").textContent).toBe("Aarav Sharma");
+    expect(screen.getByTestId("profile-phone").textContent).toBe("+91 9876543210");
+
+    // Back button returns from Profile -> Trips -> Explore
+    fireEvent.click(screen.getByTestId("header-back-btn"));
+    expect(screen.queryByTestId("profile-logged-in-card")).toBeNull();
+    fireEvent.click(screen.getByTestId("header-back-btn"));
+    expect(screen.queryByTestId("header-back-btn")).toBeNull();
   });
 });

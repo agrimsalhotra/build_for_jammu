@@ -16,11 +16,13 @@ if (rootEl) {
     <React.StrictMode>
       <div
         style={{
+          width: "100%",
+          height: "100vh",
           minHeight: "100vh",
           backgroundColor: "#DCE6F0",
           display: "flex",
           justifyContent: "center",
-          padding: "16px 8px",
+          padding: 0,
           fontFamily: "'Montserrat', system-ui, -apple-system, sans-serif",
         }}
       >
@@ -28,9 +30,11 @@ if (rootEl) {
           style={{
             width: "100%",
             maxWidth: 430,
-            borderRadius: 24,
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
             overflow: "hidden",
-            boxShadow: "0 20px 50px rgba(12, 35, 60, 0.14)",
+            boxShadow: "0 0 40px rgba(12, 35, 60, 0.16)",
             backgroundColor: "#FFFFFF",
           }}
         >

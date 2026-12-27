@@ -79,19 +79,33 @@ export default function OwnerPortalPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F5F8FB] text-[#0C233C]">
+    <div className="min-h-screen bg-[#E5E7EB] text-[#1C1C1C]">
       {/* Header */}
-      <header className="border-b border-[#D5E0EC] bg-white">
+      <header className="border-b border-[#E5E7EB] bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5B400] text-xs font-extrabold text-[#0C233C]">
-              JM
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0C233C] text-white shadow-sm"
+              aria-label="Jammu Matador Chinar Logo"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M12 2.2L13.8 6.4L16.2 5.4L15.4 8.6L19.8 7.5L18.4 10.6L21.4 11.6L17.6 13.8L19.2 15.8L15.2 15.8L14.4 17.6L12.6 16.9V21.8H11.4V16.9L9.6 17.6L8.8 15.8H4.8L6.4 13.8L2.6 11.6L5.6 10.6L4.2 7.5L8.6 8.6L7.8 5.4L10.2 6.4L12 2.2Z"
+                  fill="#FFFFFF"
+                />
+              </svg>
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-[#0C233C]">
+              <h1 className="text-xl font-extrabold text-[#1C1C1C]">
                 Jammu Matador Transit — Owner &amp; Union Portal
               </h1>
-              <p className="text-xs font-medium text-[#5B6E82]">
+              <p className="text-xs font-medium text-[#6B7280]">
                 Fleet telemetry, cash vs. digital audit, compliance permits &amp;
                 settlements
               </p>
@@ -168,8 +182,8 @@ export default function OwnerPortalPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
                   active
-                    ? "bg-[#0C233C] text-white shadow-sm"
-                    : "bg-white text-[#0C233C] hover:bg-[#DCE6F0] border border-[#D5E0EC]"
+                    ? "bg-[#1C1C1C] text-white shadow-sm"
+                    : "bg-white text-[#1C1C1C] hover:bg-[#FFF6CC] border border-[#E5E7EB]"
                 }`}
               >
                 <Icon className="h-4 w-4" />

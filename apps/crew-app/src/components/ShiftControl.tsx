@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: THEME.borderWidth,
     borderColor: THEME.colors.border,
-    backgroundColor: THEME.colors.surfaceAlt,
+    backgroundColor: THEME.colors.surfaceMuted,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -245,12 +245,12 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: THEME.borderWidth,
     borderColor: THEME.colors.border,
-    backgroundColor: THEME.colors.surfaceAlt,
+    backgroundColor: THEME.colors.surfaceMuted,
     justifyContent: "center",
   },
   optionBtnActive: {
-    backgroundColor: THEME.colors.ink,
-    borderColor: THEME.colors.ink,
+    backgroundColor: THEME.colors.accent,
+    borderColor: "#E5A800",
   },
   optionText: {
     fontSize: 15,
@@ -258,12 +258,12 @@ const styles = StyleSheet.create({
     color: THEME.colors.ink,
   },
   optionTextActive: {
-    color: THEME.colors.primaryText,
+    color: THEME.colors.ink,
   },
   startBtn: {
     minHeight: THEME.largeTapTargetHeight,
     borderRadius: 12,
-    backgroundColor: THEME.colors.success,
+    backgroundColor: THEME.colors.accent,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 4,
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   startBtnText: {
     fontSize: 17,
     fontWeight: "900",
-    color: THEME.colors.primaryText,
+    color: THEME.colors.ink,
   },
   activeCard: {
     backgroundColor: THEME.colors.surface,

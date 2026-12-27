@@ -35,7 +35,7 @@ export function OfflineQueueBanner({
     ? "OFFLINE / TUNNEL MODE"
     : pendingCount > 0
       ? "SYNC PENDING"
-      : "ALL RECEIPTS SYNCED";
+      : null;
 
   return (
     <View
@@ -43,7 +43,9 @@ export function OfflineQueueBanner({
       style={[styles.container, { backgroundColor: bannerBg, borderColor: statusColor }]}
     >
       <View style={styles.leftColumn}>
-        <Text style={[styles.statusText, { color: statusColor }]}>{statusTitle}</Text>
+        {statusTitle ? (
+          <Text style={[styles.statusText, { color: statusColor }]}>{statusTitle}</Text>
+        ) : null}
         <Text testID="queued-receipts-count" style={styles.countText}>
           {pendingCount} {pendingCount === 1 ? "receipt" : "receipts"} queued for tunnel-exit sync
         </Text>
@@ -144,7 +146,7 @@ const styles = StyleSheet.create({
     minHeight: THEME.tapTargetMinHeight,
     paddingHorizontal: 16,
     borderRadius: 10,
-    backgroundColor: THEME.colors.ink,
+    backgroundColor: THEME.colors.accent,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -154,7 +156,7 @@ const styles = StyleSheet.create({
   syncBtnText: {
     fontSize: 14,
     fontWeight: "900",
-    color: THEME.colors.primaryText,
+    color: THEME.colors.ink,
   },
   pressed: {
     opacity: 0.8,

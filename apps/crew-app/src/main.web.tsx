@@ -71,21 +71,25 @@ if (rootEl) {
     <React.StrictMode>
       <div
         style={{
+          width: "100%",
+          height: "100vh",
           minHeight: "100vh",
-          backgroundColor: "#DCE6F0",
+          backgroundColor: "#F1F2F4",
           display: "flex",
           justifyContent: "center",
-          padding: "16px 8px",
-          fontFamily: "'Montserrat', system-ui, -apple-system, sans-serif",
+          padding: 0,
+          fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
         }}
       >
         <div
           style={{
             width: "100%",
-            maxWidth: 440,
-            borderRadius: 24,
+            maxWidth: 430,
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
             overflow: "hidden",
-            boxShadow: "0 20px 50px rgba(12, 35, 60, 0.14)",
+            boxShadow: "0 0 40px rgba(28, 28, 28, 0.12)",
             backgroundColor: "#FFFFFF",
           }}
         >

@@ -164,8 +164,8 @@ export function RotatingQrDisplay({
           height={qrBoxSize}
           viewBox={`0 0 ${qrBoxSize} ${qrBoxSize}`}
         >
-          <Rect x={0} y={0} width={qrBoxSize} height={qrBoxSize} fill="#FFFFFF" />
-          <Path d={qrPathD} fill="#0F172A" />
+          <Rect x={0} y={0} width={qrBoxSize} height={qrBoxSize} fill={THEME.colors.surface} />
+          <Path d={qrPathD} fill={THEME.colors.ink} />
         </Svg>
         <Text testID="qr-payload-json" style={styles.payloadMeta}>
           Stop: {currentStop?.name ?? selectedStopId} • Nonce: {payload.nonce}

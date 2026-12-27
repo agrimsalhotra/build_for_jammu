@@ -26,34 +26,43 @@ export const WalletAndGroupBar: React.FC<WalletAndGroupBarProps> = ({
   return (
     <View style={styles.card}>
       <View style={styles.rowBetween}>
-        <View>
-          <Text style={styles.label}>Available Wallet</Text>
-          <Text style={styles.balance} testID="wallet-available">
-            {formatRupees(availablePaise)}
-          </Text>
-          <Text style={styles.subText} testID="wallet-held">
-            Held: {formatRupees(heldPaise)}
-          </Text>
+        <View style={styles.balanceGroup}>
+          <View>
+            <Text style={styles.label}>Wallet</Text>
+            <Text style={styles.balance} testID="wallet-available">
+              {formatRupees(availablePaise)}
+            </Text>
+          </View>
+          <View style={styles.heldPill}>
+            <Text style={styles.heldText} testID="wallet-held">
+              Held: {formatRupees(heldPaise)}
+            </Text>
+          </View>
         </View>
-        <View style={styles.actionsCol}>
+
+        <View style={styles.actionsRow}>
+          {pendingCount > 0 ? (
+            <TouchableOpacity onPress={() => void syncNow()} style={styles.syncChip}>
+              <Text style={styles.syncChipText}>
+                {isOnline ? `Sync (${pendingCount})` : `Offline (${pendingCount})`}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={[styles.statusPill, isOnline ? styles.onlinePill : styles.offlinePill]}>
+              <Text style={[styles.statusText, isOnline ? styles.onlineText : styles.offlineText]}>
+                {isOnline ? "Online" : "Offline"}
+              </Text>
+            </View>
+          )}
           <TouchableOpacity
             onPress={() => setShowTopUp((prev) => !prev)}
             style={styles.topUpBtn}
             disabled={isTopUpLoading}
           >
             <Text style={styles.topUpBtnText}>
-              {showTopUp ? "Close Top-Up" : "+ Top Up"}
+              {showTopUp ? "Close" : "+ Top Up"}
             </Text>
           </TouchableOpacity>
-          {pendingCount > 0 ? (
-            <TouchableOpacity onPress={() => void syncNow()} style={styles.syncChip}>
-              <Text style={styles.syncChipText}>
-                {isOnline ? `Sync (${pendingCount})` : `Offline (${pendingCount} queued)`}
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <Text style={styles.subText}>{isOnline ? "Synced" : "Offline mode"}</Text>
-          )}
         </View>
       </View>
 
@@ -73,18 +82,20 @@ export const WalletAndGroupBar: React.FC<WalletAndGroupBarProps> = ({
       ) : null}
 
       <View style={styles.groupRow}>
-        <Text style={styles.groupLabel}>Boarding Group:</Text>
-        {[1, 2, 3, 4, 5, 6].map((cnt) => (
-          <TouchableOpacity
-            key={cnt}
-            onPress={() => onChangeGroupSize(cnt)}
-            style={[styles.groupChip, groupSize === cnt && styles.groupChipActive]}
-          >
-            <Text style={[styles.groupChipText, groupSize === cnt && styles.groupChipTextActive]}>
-              {cnt}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        <Text style={styles.groupLabel}>Riders:</Text>
+        <View style={styles.groupChips}>
+          {[1, 2, 3, 4, 5, 6].map((cnt) => (
+            <TouchableOpacity
+              key={cnt}
+              onPress={() => onChangeGroupSize(cnt)}
+              style={[styles.groupChip, groupSize === cnt && styles.groupChipActive]}
+            >
+              <Text style={[styles.groupChipText, groupSize === cnt && styles.groupChipTextActive]}>
+                {cnt}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -94,50 +105,69 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: RIDER_THEME.colors.surface,
     marginHorizontal: RIDER_THEME.spacing.md,
-    marginTop: RIDER_THEME.spacing.sm,
-    padding: RIDER_THEME.spacing.md,
+    marginTop: RIDER_THEME.spacing.xs,
+    paddingHorizontal: RIDER_THEME.spacing.md,
+    paddingVertical: 10,
     borderRadius: RIDER_THEME.radius.md,
     borderWidth: 1,
     borderColor: RIDER_THEME.colors.border,
-    gap: 10,
+    gap: 8,
   },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  label: { fontSize: 12, fontWeight: "600", color: RIDER_THEME.colors.textMuted },
-  balance: { fontSize: 22, fontWeight: "800", color: RIDER_THEME.colors.text },
-  subText: { fontSize: 12, color: RIDER_THEME.colors.textMuted },
-  actionsCol: { alignItems: "flex-end", gap: 6 },
-  topUpBtn: {
-    backgroundColor: RIDER_THEME.colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  balanceGroup: { flexDirection: "row", alignItems: "center", gap: 8 },
+  label: { fontSize: 11, fontWeight: "600", color: RIDER_THEME.colors.textMuted },
+  balance: { fontSize: 20, fontWeight: "800", color: RIDER_THEME.colors.text },
+  heldPill: {
+    backgroundColor: RIDER_THEME.colors.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: RIDER_THEME.radius.pill,
   },
-  topUpBtnText: { color: RIDER_THEME.colors.white, fontWeight: "700", fontSize: 13 },
+  heldText: { fontSize: 11, fontWeight: "600", color: RIDER_THEME.colors.textMuted },
+  actionsRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: RIDER_THEME.radius.pill },
+  onlinePill: { backgroundColor: RIDER_THEME.colors.successSoft },
+  offlinePill: { backgroundColor: RIDER_THEME.colors.warningSoft },
+  statusText: { fontSize: 11, fontWeight: "700" },
+  onlineText: { color: RIDER_THEME.colors.success },
+  offlineText: { color: RIDER_THEME.colors.warning },
+  topUpBtn: {
+    backgroundColor: RIDER_THEME.colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RIDER_THEME.radius.pill,
+  },
+  topUpBtnText: { color: RIDER_THEME.colors.white, fontWeight: "700", fontSize: 12 },
   syncChip: {
     backgroundColor: RIDER_THEME.colors.warningSoft,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: RIDER_THEME.radius.pill,
   },
-  syncChipText: { color: RIDER_THEME.colors.warning, fontWeight: "700", fontSize: 11 },
+  syncChipText: { color: RIDER_THEME.colors.warning, fontSize: 11, fontWeight: "700" },
   topUpRow: { flexDirection: "row", gap: 8 },
   presetBtn: {
     flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
+    paddingVertical: 8,
     borderRadius: RIDER_THEME.radius.sm,
     backgroundColor: RIDER_THEME.colors.primarySoft,
+    alignItems: "center",
   },
   presetBtnText: { color: RIDER_THEME.colors.primaryDark, fontWeight: "700", fontSize: 13 },
-  groupRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  groupLabel: { fontSize: 12, fontWeight: "600", color: RIDER_THEME.colors.textMuted, marginRight: 4 },
+  groupRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  groupLabel: { fontSize: 12, fontWeight: "700", color: RIDER_THEME.colors.textMuted },
+  groupChips: { flexDirection: "row", gap: 6 },
   groupChip: {
     width: 30,
-    height: 30,
-    borderRadius: 6,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: RIDER_THEME.colors.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: RIDER_THEME.colors.surfaceMuted,
   },
   groupChipActive: { backgroundColor: RIDER_THEME.colors.primary },
   groupChipText: { fontSize: 12, fontWeight: "700", color: RIDER_THEME.colors.text },

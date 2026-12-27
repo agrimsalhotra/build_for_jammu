@@ -1,26 +1,26 @@
 export const RIDER_THEME = {
   colors: {
-    bg: "#F5F8FB",          // Soft cloud white
-    surface: "#FFFFFF",     // Crisp white card
-    surfaceMuted: "#E5EDF5",// Powder sky tint
-    border: "#D5E0EC",      // Clean sky hairline
-    text: "#0C233C",        // Deep maritime navy ink
-    textMuted: "#5B6E82",   // Muted slate-navy
-    primary: "#0C233C",     // Deep navy primary CTA
-    primaryDark: "#081729", // Darker navy
-    primarySoft: "#DCE6F0", // Powder sky backdrop
-    accent: "#F5B400",      // Taxi marigold yellow
-    success: "#4B9B5B",     // Leaf green
-    successSoft: "#E3F4E6",
-    warning: "#E5A400",     // Marigold amber
-    warningSoft: "#FEF6D8",
-    danger: "#F2543D",      // Coral red
-    dangerSoft: "#FDE7E3",
+    bg: "#F7F7F7",          // Crisp neutral off-white (Rapido canvas)
+    surface: "#FFFFFF",     // Pure white card / bottom sheet
+    surfaceMuted: "#F1F2F4",// Soft cool grey surface
+    border: "#E5E7EB",      // Subtle neutral hairline
+    text: "#1C1C1C",        // Rapido charcoal black ink
+    textMuted: "#6B7280",   // Cool slate grey
+    primary: "#1C1C1C",     // Charcoal dark CTA / active pill
+    primaryDark: "#000000", // Pure black
+    primarySoft: "#FFF6CC", // Warm Rapido yellow tint
+    accent: "#F9C935",      // Signature Rapido yellow
+    success: "#16A34A",     // Fresh green
+    successSoft: "#DCFCE7",
+    warning: "#EA580C",     // Warm orange
+    warningSoft: "#FFEDD5",
+    danger: "#DC2626",      // Crisp red
+    dangerSoft: "#FEE2E2",
     white: "#FFFFFF",
   },
   fonts: {
-    sans: "'Montserrat', system-ui, -apple-system, sans-serif",
-    mono: "'Montserrat', ui-monospace, monospace",
+    sans: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+    mono: "'Plus Jakarta Sans', ui-monospace, monospace",
   },
   spacing: {
     xs: 6,

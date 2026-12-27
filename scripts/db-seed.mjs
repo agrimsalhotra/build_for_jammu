@@ -116,7 +116,7 @@ async function main() {
     );
 
     await client.query(
-      `INSERT INTO ledger.wallet_balances (rider_id, available_paise, hold_paise)
+      `INSERT INTO ledger.wallet_balances (rider_id, available_paise, held_paise)
        VALUES ($1, 10000, 0)
        ON CONFLICT (rider_id) DO NOTHING`,
       [demoRiderId],

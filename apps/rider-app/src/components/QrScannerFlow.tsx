@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import type {
   Corridor,
@@ -22,6 +22,7 @@ const TypedCameraView = CameraView as unknown as React.ComponentType<{
   style?: unknown;
   barcodeScannerSettings?: { barcodeTypes: string[] };
   onBarcodeScanned?: (event: { data: string }) => void;
+  onSkip?: () => void;
 }>;
 
 export interface QrScannerFlowProps {
@@ -38,6 +39,8 @@ export interface QrScannerFlowProps {
   onRouteDetected?: (corridorId: string) => void;
   getCurrentPosition?: GetCurrentPositionFn;
   activeTrip: ActiveTrip | null;
+  scanTrigger?: number;
+  onSkip?: () => void;
   onConfirmTapIn: (params: {
     vehicleId: string;
     shiftId: string;
@@ -87,17 +90,45 @@ export const QrScannerFlow: React.FC<QrScannerFlowProps> = ({
   onRouteDetected,
   getCurrentPosition,
   activeTrip,
+  scanTrigger,
+  onSkip,
   onConfirmTapIn,
   onConfirmTapOut,
 }) => {
   const [permission, requestPermission] = useCameraPermissions();
-  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(true);
   const [pendingBoarding, setPendingBoarding] = useState<PendingBoarding | null>(null);
   const [riderCount, setRiderCount] = useState<number>(groupSize);
   const [exitSummary, setExitSummary] = useState<ExitSummary | null>(null);
+  const [completionOverlayVisible, setCompletionOverlayVisible] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [exitingCount, setExitingCount] = useState<number>(activeTrip?.remainingCount ?? 1);
+
+  useEffect(() => {
+    if (!completionOverlayVisible) return;
+    const timer = setTimeout(() => {
+      setCompletionOverlayVisible(false);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [completionOverlayVisible]);
+
+  useEffect(() => {
+    if (scanTrigger !== undefined && scanTrigger > 0) {
+      setScannerOpen(true);
+      setPendingBoarding(null);
+      setExitSummary(null);
+      setCompletionOverlayVisible(false);
+      setErrorMessage(null);
+      setStatusMessage(null);
+    }
+  }, [scanTrigger]);
+
+  useEffect(() => {
+    if (scannerOpen && !permission?.granted) {
+      void requestPermission();
+    }
+  }, [scannerOpen, permission?.granted, requestPermission]);
 
   const handleRawQr = async (rawData: string) => {
     setErrorMessage(null);
@@ -180,6 +211,115 @@ export const QrScannerFlow: React.FC<QrScannerFlowProps> = ({
       exitingCount: countToExit,
       farePaise: estimate.totalFarePaise,
     });
+    setCompletionOverlayVisible(true);
+    setStatusMessage(
+      `Exited ${countToExit} rider(s) at ${exitLocation.stopName} · Fare ${formatRupees(estimate.totalFarePaise)}`,
+    );
+  };
+
+  const handleSkipCamera = async () => {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setExitSummary(null);
+    setCompletionOverlayVisible(false);
+
+    if (onSkip) {
+      onSkip();
+      return;
+    }
+
+    if (!activeTrip) {
+      const corridor = corridors[0];
+      if (!corridor) {
+        setScannerOpen(false);
+        return;
+      }
+      const corridorStops = stops
+        .filter((s) => s.corridorId === corridor.id)
+        .sort((a, b) => a.sequenceOrder - b.sequenceOrder);
+      const originStop = corridorStops[0];
+      const originStopId = originStop?.id ?? "stop-0";
+
+      const balanceCheck = checkLocalBoardingBalance({
+        availablePaise,
+        corridorId: corridor.id,
+        originStopId,
+        passengerCount: riderCount,
+        snapshots: fareSnapshots,
+      });
+
+      onRouteDetected?.(corridor.id);
+      setScannerOpen(false);
+
+      if (!balanceCheck.allowed) {
+        setErrorMessage(balanceCheck.reason ?? "Insufficient wallet balance for boarding.");
+        return;
+      }
+
+      await onConfirmTapIn({
+        vehicleId: "veh-jk02-101",
+        shiftId: "11111111-1111-4111-8111-111111111111",
+        corridorId: corridor.id,
+        originStopId,
+        passengerCount: riderCount,
+        heldPaise: balanceCheck.requiredHoldPaise,
+        ruleVersionId: balanceCheck.ruleVersionId,
+        qrSignature: "demo-skip-signature",
+      });
+      setStatusMessage(
+        `Boarded veh-jk02-101 on ${corridor.code} · ${corridor.name} (${riderCount} rider${riderCount > 1 ? "s" : ""}).`,
+      );
+      return;
+    }
+
+    // Demo tap-out when skipping camera while onboard
+    const corridorStops = stops
+      .filter((s) => s.corridorId === activeTrip.corridorId)
+      .sort((a, b) => a.sequenceOrder - b.sequenceOrder);
+    const fallbackExitStop =
+      corridorStops[Math.min(3, Math.max(0, corridorStops.length - 1))] ?? corridorStops[0];
+    const exitTime = new Date();
+    const exitLocation = await resolveExitLocation({
+      corridorId: activeTrip.corridorId,
+      fallbackStopId: fallbackExitStop?.id ?? activeTrip.originStopId,
+      stops,
+      getCurrentPosition,
+    });
+
+    const countToExit = Math.min(Math.max(1, exitingCount), activeTrip.remainingCount);
+    const estimate = computeTapOutEstimate({
+      corridorId: activeTrip.corridorId,
+      originStopId: activeTrip.originStopId,
+      destinationStopId: exitLocation.stopId,
+      exitingCount: countToExit,
+      snapshots: fareSnapshots,
+    });
+
+    await onConfirmTapOut({
+      tripId: activeTrip.tripId,
+      destinationStopId: exitLocation.stopId,
+      exitingCount: countToExit,
+      estimatedFarePaise: estimate.totalFarePaise,
+      qrSignature: "demo-skip-signature",
+    });
+
+    const boardedMs = Date.parse(activeTrip.boardedAt);
+    const durationMinutes = Math.max(
+      1,
+      Math.round((exitTime.getTime() - (Number.isFinite(boardedMs) ? boardedMs : exitTime.getTime())) / 60000),
+    );
+
+    setScannerOpen(false);
+    setExitSummary({
+      exitStopName: exitLocation.stopName,
+      locationSource: exitLocation.source,
+      boardedAt: activeTrip.boardedAt,
+      exitedAt: exitTime.toISOString(),
+      durationMinutes,
+      exitingCount: countToExit,
+      farePaise: estimate.totalFarePaise,
+    });
+    setCompletionOverlayVisible(true);
     setStatusMessage(
       `Exited ${countToExit} rider(s) at ${exitLocation.stopName} · Fare ${formatRupees(estimate.totalFarePaise)}`,
     );
@@ -235,10 +375,6 @@ export const QrScannerFlow: React.FC<QrScannerFlowProps> = ({
             <Text style={styles.progressTrack}>●━━🚌━━○</Text>
             <Text style={styles.progressStopText}>Tap Out Hub</Text>
           </View>
-          <Text style={styles.activeTripMeta}>
-            {activeTrip.remainingCount} of {activeTrip.totalBoardedCount} rider(s) onboard · Hold{" "}
-            {formatRupees(activeTrip.heldPaise)}
-          </Text>
 
           {activeTrip.remainingCount > 1 ? (
             <View style={styles.partialExitRow}>
@@ -342,28 +478,9 @@ export const QrScannerFlow: React.FC<QrScannerFlowProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-      ) : (
-        <TouchableOpacity
-          testID="scan-qr-action-btn"
-          onPress={async () => {
-            if (!permission?.granted) {
-              await requestPermission();
-            }
-            setScannerOpen((prev) => !prev);
-          }}
-          style={styles.scanPrimaryBtn}
-        >
-          <Text style={styles.scanPrimaryBtnText}>
-            {scannerOpen
-              ? "Close QR Camera"
-              : activeTrip
-                ? "Scan Conductor QR to Tap Out"
-                : "Scan Conductor QR (Auto-Detect Route)"}
-          </Text>
-        </TouchableOpacity>
-      )}
+      ) : null}
 
-      {scannerOpen ? (
+      {scannerOpen && !pendingBoarding ? (
         <View style={styles.cameraBox}>
           <TypedCameraView
             style={styles.camera}
@@ -371,16 +488,58 @@ export const QrScannerFlow: React.FC<QrScannerFlowProps> = ({
             onBarcodeScanned={(result) => {
               void handleRawQr(result.data);
             }}
+            onSkip={() => void handleSkipCamera()}
           />
-          <Text style={styles.cameraHint}>Point camera at the conductor&apos;s rotating QR</Text>
+          <View style={styles.cameraFooter}>
+            <Text style={styles.cameraHint}>Point camera at the conductor&apos;s rotating QR</Text>
+            <TouchableOpacity
+              testID="qr-skip-btn"
+              onPress={() => void handleSkipCamera()}
+              style={styles.skipBtn}
+            >
+              <Text style={styles.skipBtnText}>Skip →</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : null}
 
+      <Modal
+        visible={Boolean(exitSummary && completionOverlayVisible)}
+        transparent={false}
+        animationType="fade"
+        onRequestClose={() => setCompletionOverlayVisible(false)}
+      >
+        <TouchableOpacity
+          testID="trip-completed-fullscreen"
+          style={styles.fullscreenOverlay}
+          onPress={() => setCompletionOverlayVisible(false)}
+        >
+          <View style={styles.fullscreenTickCircle} testID="trip-completed-fullscreen-tick">
+            <Text style={styles.fullscreenTickText}>✓</Text>
+          </View>
+          <Text style={styles.fullscreenTitle}>Trip Completed</Text>
+          {exitSummary ? (
+            <>
+              <Text style={styles.fullscreenFare}>{formatRupees(exitSummary.farePaise)}</Text>
+              <Text style={styles.fullscreenSub}>
+                {exitSummary.exitStopName} · {exitSummary.exitingCount} rider(s)
+              </Text>
+            </>
+          ) : null}
+          <Text style={styles.fullscreenHint}>Tap anywhere to continue</Text>
+        </TouchableOpacity>
+      </Modal>
+
       {exitSummary ? (
         <View style={styles.exitSummaryCard} testID="exit-fare-summary-card">
-          <Text style={styles.exitSummaryTitle}>
-            Trip Completed · {formatRupees(exitSummary.farePaise)}
-          </Text>
+          <View style={styles.exitSummaryHeader}>
+            <View style={styles.greenTickCircle} testID="trip-completed-tick">
+              <Text style={styles.greenTickText}>✓</Text>
+            </View>
+            <Text style={styles.exitSummaryTitle}>
+              Trip Completed · {formatRupees(exitSummary.farePaise)}
+            </Text>
+          </View>
           <Text style={styles.exitSummaryMeta}>
             Exit Hub: {exitSummary.exitStopName} (
             {exitSummary.locationSource === "GPS_SNAPPED" ? "GPS Location Checked" : "QR Hub"})
@@ -398,7 +557,7 @@ export const QrScannerFlow: React.FC<QrScannerFlowProps> = ({
         </View>
       ) : null}
 
-      {statusMessage ? (
+      {statusMessage && !exitSummary ? (
         <View style={styles.successBox} testID="qr-status-box">
           <Text style={styles.successText}>{statusMessage}</Text>
         </View>
@@ -511,20 +670,40 @@ const styles = StyleSheet.create({
   },
   scanPrimaryBtnText: { color: RIDER_THEME.colors.white, fontSize: 16, fontWeight: "800" },
   cameraBox: {
-    height: 260,
+    minHeight: 260,
     borderRadius: RIDER_THEME.radius.lg,
     overflow: "hidden",
-    backgroundColor: "#0F172A",
+    backgroundColor: "#F3F4F6",
     borderWidth: 1,
     borderColor: RIDER_THEME.colors.border,
   },
   camera: { flex: 1 },
-  cameraHint: {
-    textAlign: "center",
-    color: RIDER_THEME.colors.white,
-    fontSize: 12,
+  cameraFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#E5E7EB",
+    gap: 8,
+  },
+  cameraHint: {
+    flex: 1,
+    color: "#374151",
+    fontSize: 12,
+  },
+  skipBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RIDER_THEME.radius.pill,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+  },
+  skipBtnText: {
+    color: "#111827",
+    fontSize: 12,
+    fontWeight: "700",
   },
   exitSummaryCard: {
     backgroundColor: RIDER_THEME.colors.successSoft,
@@ -532,9 +711,77 @@ const styles = StyleSheet.create({
     padding: RIDER_THEME.spacing.md,
     borderWidth: 1,
     borderColor: RIDER_THEME.colors.success,
-    gap: 4,
+    gap: 6,
   },
-  exitSummaryTitle: { fontSize: 16, fontWeight: "800", color: RIDER_THEME.colors.success },
+  exitSummaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  greenTickCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: RIDER_THEME.colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  greenTickText: {
+    color: RIDER_THEME.colors.white,
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 18,
+  },
+  exitSummaryTitle: { fontSize: 16, fontWeight: "800", color: RIDER_THEME.colors.success, flex: 1 },
+  fullscreenOverlay: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+    backgroundColor: RIDER_THEME.colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 32,
+    gap: 14,
+  },
+  fullscreenTickCircle: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: RIDER_THEME.colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  fullscreenTickText: {
+    fontSize: 64,
+    fontWeight: "900",
+    color: RIDER_THEME.colors.success,
+    lineHeight: 72,
+  },
+  fullscreenTitle: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: RIDER_THEME.colors.white,
+    textAlign: "center",
+  },
+  fullscreenFare: {
+    fontSize: 36,
+    fontWeight: "900",
+    color: RIDER_THEME.colors.white,
+    textAlign: "center",
+  },
+  fullscreenSub: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "rgba(255,255,255,0.92)",
+    textAlign: "center",
+  },
+  fullscreenHint: {
+    marginTop: 18,
+    fontSize: 13,
+    fontWeight: "600",
+    color: "rgba(255,255,255,0.75)",
+  },
   exitSummaryMeta: { fontSize: 12, color: RIDER_THEME.colors.text, fontWeight: "600" },
   errorBox: {
     backgroundColor: RIDER_THEME.colors.dangerSoft,

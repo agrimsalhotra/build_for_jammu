@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { CorridorExplorerScreen } from "./components/CorridorExplorerScreen.js";
 import { ProfileScreen, type RiderProfile } from "./components/ProfileScreen.js";
 import { QrScannerFlow } from "./components/QrScannerFlow.js";
@@ -61,10 +61,14 @@ export const App: React.FC<RiderAppProps> = ({
 
   const [activeTab, setActiveTab] = useState<RiderTab>("EXPLORE");
   const [tabHistory, setTabHistory] = useState<RiderTab[]>([]);
+  const [scanTrigger, setScanTrigger] = useState<number>(0);
   const [riderProfile, setRiderProfile] = useState<RiderProfile | null>(null);
   const activeRiderId = riderProfile?.riderId ?? riderId;
 
   const navigateTo = (nextTab: RiderTab) => {
+    if (nextTab === "SCAN") {
+      setScanTrigger((prev) => prev + 1);
+    }
     if (nextTab === activeTab) return;
     setTabHistory((prev) => [...prev, activeTab]);
     setActiveTab(nextTab);
@@ -274,7 +278,22 @@ export const App: React.FC<RiderAppProps> = ({
               </TouchableOpacity>
             ) : null}
             <View style={styles.logoBadge} testID="app-logo-badge">
-              <Text style={styles.logoText}>JM</Text>
+              {Platform.OS === "web" ? (
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-label="Chinar Leaf Logo"
+                >
+                  <path
+                    d="M12 2.2L13.8 6.4L16.2 5.4L15.4 8.6L19.8 7.5L18.4 10.6L21.4 11.6L17.6 13.8L19.2 15.8L15.2 15.8L14.4 17.6L12.6 16.9V21.8H11.4V16.9L9.6 17.6L8.8 15.8H4.8L6.4 13.8L2.6 11.6L5.6 10.6L4.2 7.5L8.6 8.6L7.8 5.4L10.2 6.4L12 2.2Z"
+                    fill="#FFFFFF"
+                  />
+                </svg>
+              ) : (
+                <Text style={styles.logoText}>✦</Text>
+              )}
             </View>
             <View>
               <Text style={styles.headerTitle}>Jammu Matador</Text>
@@ -311,60 +330,62 @@ export const App: React.FC<RiderAppProps> = ({
           </View>
         </View>
 
-        <View style={styles.topScanWrap} testID="top-nav-bar">
-          <TouchableOpacity
-            testID="top-tab-scan"
-            onPress={() => navigateTo("SCAN")}
-            style={[
-              styles.topScanHeroBtn,
-              activeTab === "SCAN" && styles.topScanHeroBtnActive,
-            ]}
-          >
-            <View style={styles.scanBtnInner}>
-              <View style={styles.qrIconBox}>
-                <Text style={styles.qrIconText}>QR</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.topScanHeroText}>
-                  {activeTrip ? "Scan QR to Tap Out" : "Scan Matador QR"}
-                </Text>
-                <Text style={styles.topScanHeroSub}>
-                  {activeTrip
-                    ? `Onboard ${activeTrip.registrationNumber} · Auto-calculate exit fare`
-                    : "Auto-detect route & select riders"}
-                </Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.secondaryTabRow}>
-            {(
-              [
-                { id: "EXPLORE", label: "Map & Fares" },
-                {
-                  id: "TRIPS",
-                  label: fallbackCount > 0 ? `Trips (${fallbackCount}!)` : `Trips (${trips.length})`,
-                },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <TouchableOpacity
-                  key={tab.id}
-                  testID={`top-tab-${tab.id.toLowerCase()}`}
-                  onPress={() => navigateTo(tab.id)}
-                  style={[styles.tabBtn, active && styles.tabBtnActive]}
-                >
-                  <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                    {tab.label}
+        {!(activeTab === "SCAN" && activeTrip) ? (
+          <View style={styles.topScanWrap} testID="top-nav-bar">
+            <TouchableOpacity
+              testID="top-tab-scan"
+              onPress={() => navigateTo("SCAN")}
+              style={[
+                styles.topScanHeroBtn,
+                activeTab === "SCAN" && styles.topScanHeroBtnActive,
+              ]}
+            >
+              <View style={styles.scanBtnInner}>
+                <View style={styles.qrIconBox}>
+                  <Text style={styles.qrIconText}>QR</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.topScanHeroText}>
+                    {activeTrip ? "Scan QR to Tap Out" : "Scan Matador QR"}
                   </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
+                  <Text style={styles.topScanHeroSub}>
+                    {activeTrip
+                      ? `Onboard ${activeTrip.registrationNumber} · Auto-calculate exit fare`
+                      : "Auto-detect route & select riders"}
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
 
-        {activeTab === "SCAN" || activeTab === "PROFILE" ? (
+            <View style={styles.secondaryTabRow}>
+              {(
+                [
+                  { id: "EXPLORE", label: "Map & Fares" },
+                  {
+                    id: "TRIPS",
+                    label: fallbackCount > 0 ? `Trips (${fallbackCount}!)` : `Trips (${trips.length})`,
+                  },
+                ] as const
+              ).map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <TouchableOpacity
+                    key={tab.id}
+                    testID={`top-tab-${tab.id.toLowerCase()}`}
+                    onPress={() => navigateTo(tab.id)}
+                    style={[styles.tabBtn, active && styles.tabBtnActive]}
+                  >
+                    <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        {(activeTab === "SCAN" && !activeTrip) || activeTab === "PROFILE" ? (
           <WalletAndGroupBar
             availablePaise={availablePaise}
             heldPaise={heldPaise}
@@ -412,21 +433,24 @@ export const App: React.FC<RiderAppProps> = ({
           ) : null}
 
           {activeTab === "SCAN" ? (
-            <QrScannerFlow
-              riderId={activeRiderId}
-              deviceId={deviceId}
-              masterPublicKeyHex={masterPublicKeyHex}
-              corridors={bundle.corridors}
-              stops={bundle.stops}
-              fareSnapshots={bundle.fareSnapshots}
-              availablePaise={availablePaise}
-              groupSize={groupSize}
-              onChangeGroupSize={setGroupSize}
-              onRouteDetected={setSelectedCorridorId}
-              activeTrip={activeTrip}
-              onConfirmTapIn={handleConfirmTapIn}
-              onConfirmTapOut={handleConfirmTapOut}
-            />
+            <ScrollView style={{ flex: 1 }}>
+              <QrScannerFlow
+                riderId={activeRiderId}
+                deviceId={deviceId}
+                masterPublicKeyHex={masterPublicKeyHex}
+                corridors={bundle.corridors}
+                stops={bundle.stops}
+                fareSnapshots={bundle.fareSnapshots}
+                availablePaise={availablePaise}
+                groupSize={groupSize}
+                onChangeGroupSize={setGroupSize}
+                onRouteDetected={setSelectedCorridorId}
+                activeTrip={activeTrip}
+                scanTrigger={scanTrigger}
+                onConfirmTapIn={handleConfirmTapIn}
+                onConfirmTapOut={handleConfirmTapOut}
+              />
+            </ScrollView>
           ) : null}
 
           {activeTab === "TRIPS" ? (
@@ -434,13 +458,13 @@ export const App: React.FC<RiderAppProps> = ({
           ) : null}
 
           {activeTab === "PROFILE" ? (
-            <View style={{ padding: RIDER_THEME.spacing.md }}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: RIDER_THEME.spacing.md }}>
               <ProfileScreen
                 profile={riderProfile}
                 onLoginSuccess={(nextProfile) => setRiderProfile(nextProfile)}
                 onLogout={() => setRiderProfile(null)}
               />
-            </View>
+            </ScrollView>
           ) : null}
         </View>
 
@@ -504,15 +528,15 @@ const styles = StyleSheet.create({
   },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   logoBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    backgroundColor: RIDER_THEME.colors.primary,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: RIDER_THEME.colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
-  logoText: { color: RIDER_THEME.colors.white, fontSize: 11, fontWeight: "800" },
-  headerTitle: { fontSize: 15, fontWeight: "800", color: RIDER_THEME.colors.text },
+  logoText: { color: RIDER_THEME.colors.white, fontSize: 13, fontWeight: "800" },
+  headerTitle: { fontSize: 15, fontWeight: "800", color: "#E5A800" },
   headerSub: { fontSize: 10, color: RIDER_THEME.colors.textMuted },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 6 },
   backBtn: {
@@ -550,7 +574,7 @@ const styles = StyleSheet.create({
   topScanHeroBtn: {
     minHeight: 62,
     borderRadius: RIDER_THEME.radius.md,
-    backgroundColor: RIDER_THEME.colors.primary,
+    backgroundColor: RIDER_THEME.colors.accent,
     justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -564,28 +588,28 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: "rgba(28,28,28,0.1)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.45)",
+    borderColor: "rgba(28,28,28,0.22)",
     alignItems: "center",
     justifyContent: "center",
   },
   qrIconText: {
-    color: RIDER_THEME.colors.white,
+    color: RIDER_THEME.colors.text,
     fontSize: 13,
     fontWeight: "800",
     fontFamily: RIDER_THEME.fonts.mono,
   },
   topScanHeroBtnActive: {
-    backgroundColor: RIDER_THEME.colors.primaryDark,
+    backgroundColor: "#E5B522",
   },
   topScanHeroText: {
-    color: RIDER_THEME.colors.white,
+    color: RIDER_THEME.colors.text,
     fontSize: 17,
     fontWeight: "800",
   },
   topScanHeroSub: {
-    color: "rgba(255,255,255,0.88)",
+    color: "rgba(28,28,28,0.78)",
     fontSize: 11,
     fontWeight: "600",
     marginTop: 2,
@@ -655,7 +679,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   bottomTabCodeActive: {
-    color: "#F5B400",
+    color: RIDER_THEME.colors.accent,
   },
   bottomTabLabel: {
     fontSize: 12,
