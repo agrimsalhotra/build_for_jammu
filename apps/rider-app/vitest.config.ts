@@ -7,6 +7,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "react-native": path.resolve(__dirname, "src/test/react-native-shim.tsx"),
+      "react-native-maps": path.resolve(
+        __dirname,
+        "src/test/react-native-maps-shim.tsx",
+      ),
       "react-native-webview": path.resolve(
         __dirname,
         "src/test/react-native-webview-shim.tsx",

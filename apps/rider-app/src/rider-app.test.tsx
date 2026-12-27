@@ -382,7 +382,13 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
     expect(screen.getByTestId("fare-estimate-box")).toBeTruthy();
   });
 
-  it("renders Leaflet + OpenStreetMap WebView when online", () => {
+  it("renders Google Maps (with Polyline & Matador Markers) when online and toggles to OSM", () => {
+    const corrStops = SEED_STOPS.filter((s) => s.corridorId === "corr-jnp-bkc").sort(
+      (a, b) => a.sequenceOrder - b.sequenceOrder,
+    );
+    const firstStop = corrStops[0]!;
+    const secondStop = corrStops[1]!;
+
     render(
       <CorridorExplorerScreen
         apiBaseUrl="http://localhost:8080"
@@ -395,9 +401,32 @@ describe("Offline Sync Adapter & Rider UI Flows", () => {
         groupSize={1}
         onChangeGroupSize={() => {}}
         isOnline={true}
+        initialArrivals={[
+          {
+            vehicleId: "veh-gmap-1",
+            registrationNumber: "JK02-AB-8888",
+            corridorId: "corr-jnp-bkc",
+            shiftId: "shift-g1",
+            lastPassedStopId: firstStop.id,
+            lastPassedStopName: firstStop.name,
+            nextStopId: secondStop.id,
+            nextStopName: secondStop.name,
+            etaMinutes: 2,
+            occupancyBadge: "Standing",
+            lat: firstStop.latitude,
+            lon: firstStop.longitude,
+          },
+        ]}
       />,
     );
 
+    const gmap = screen.getByTestId("corridor-google-map");
+    expect(gmap.getAttribute("data-provider")).toBe("google");
+    expect(screen.getAllByTestId("google-map-polyline").length).toBe(2);
+    expect(screen.getByTestId(`google-stop-${firstStop.id}`)).toBeTruthy();
+    expect(screen.getByTestId("google-vehicle-veh-gmap-1").textContent).toContain("8888");
+
+    fireEvent.click(screen.getByTestId("map-engine-toggle"));
     const webview = screen.getByTestId("corridor-osm-webview");
     expect(webview.getAttribute("data-has-leaflet")).toBe("true");
     expect(webview.getAttribute("data-has-osm")).toBe("true");
