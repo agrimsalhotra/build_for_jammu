@@ -340,16 +340,17 @@ const styles = StyleSheet.create({
   },
   logoBadgeText: {
     color: THEME.colors.primaryText,
-    fontSize: 13,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "800",
+    fontFamily: THEME.fonts.mono,
   },
   brandTitle: {
-    fontSize: 17,
-    fontWeight: "900",
+    fontSize: 16,
+    fontWeight: "800",
     color: THEME.colors.ink,
   },
   brandSub: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     color: THEME.colors.inkMuted,
   },
@@ -374,8 +375,9 @@ const styles = StyleSheet.create({
   },
   kpiValue: {
     fontSize: 14,
-    fontWeight: "900",
+    fontWeight: "800",
     color: THEME.colors.ink,
+    fontFamily: THEME.fonts.mono,
   },
   modeBar: {
     flexDirection: "row",
